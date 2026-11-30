@@ -651,8 +651,24 @@ local function JobChoices(key)
 	return choices
 end
 
+-- Opens the game's settings window on one page. The game refuses that call from an addon during
+-- a fight, silently, so it is not made then: the player is told why nothing opened instead.
+-- Returns true when the window was opened.
+local function OpenCategory(id)
+	if InCombatLockdown() then
+		local text = "The settings can't be opened in combat."
+		if UIErrorsFrame then
+			UIErrorsFrame:AddMessage(text, 1, 0.1, 0.1)
+		end
+		ns.Print(text .. " Try again when the fight is over.")
+		return false
+	end
+	Settings.OpenToCategory(id)
+	return true
+end
+
 function Options:OpenKeyBindings()
-	Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID)
+	OpenCategory(Settings.KEYBINDINGS_CATEGORY_ID)
 end
 
 -- Saves the active key map for this character. On the first edit it inherits the account map.
@@ -1414,23 +1430,23 @@ function Options:Sync()
 end
 
 function Options:Open()
-	Settings.OpenToCategory(self.category:GetID())
+	OpenCategory(self.category:GetID())
 end
 
 function Options:OpenButtons()
-	Settings.OpenToCategory(self.buttonsCategory:GetID())
+	OpenCategory(self.buttonsCategory:GetID())
 end
 
 function Options:OpenMouse()
-	Settings.OpenToCategory(self.mouseCategory:GetID())
+	OpenCategory(self.mouseCategory:GetID())
 end
 
 function Options:OpenCombos()
-	Settings.OpenToCategory(self.combosCategory:GetID())
+	OpenCategory(self.combosCategory:GetID())
 end
 
 function Options:OpenChat()
-	Settings.OpenToCategory(self.chatCategory:GetID())
+	OpenCategory(self.chatCategory:GetID())
 end
 
 -- Bindings changed somewhere else, in the Key Bindings screen for one: the rows follow.
