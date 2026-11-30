@@ -44,6 +44,12 @@ local APPLY = [=[
 				kind = self:GetAttribute("fc-form-kind-" .. spell .. "-" .. i)
 				target = self:GetAttribute("fc-form-target-" .. spell .. "-" .. i)
 			end
+			-- In a fight with a living enemy targeted, Interact attacks it (state-fc-fight, kept by a
+			-- state driver; Bindings:Apply). The game's own command would rather skin or loot a corpse
+			-- that lies nearby, and that stops the attack.
+			if kind == "cmd" and target == "INTERACTTARGET" and tonumber(self:GetAttribute("state-fc-fight")) == 1 then
+				kind, target = "click", "FreeControlAttack"
+			end
 			if kind == "click" then
 				self:SetBindingClick(true, key, target, "LeftButton")
 			elseif kind == "cmd" then
@@ -522,6 +528,9 @@ function Bindings:RollOnLoot(kind)
 	return true
 end
 
+-- In a fight, with a target that can be attacked and is alive.
+Bindings.FIGHT_CONDITION = "[combat,harm,nodead] 1; 0"
+
 -- True for a command that clicks one of FreeControl's own buttons.
 function Bindings:IsOwnCommand(command)
 	return command == self.PAGE_COMMANDS.next or command == self.PAGE_COMMANDS.prev
@@ -539,6 +548,19 @@ function Bindings:Create()
 	-- The stance bar that is up changed: the state driver registered by Buttons:Assign said so.
 	header:SetAttribute("_onstate-fc-stance", [[ self:RunAttribute("fc-assign") ]])
 	header:SetAttribute("_onstate-fc-main-form", [[ self:RunAttribute("fc-assign") ]])
+	-- A fight with a living enemy targeted began or ended: Interact changes hands (APPLY).
+	header:SetAttribute("_onstate-fc-fight", [[
+		if self:GetAttribute("fc-enabled") then
+			self:RunAttribute("fc-apply")
+		end
+	]])
+	-- What Interact is bound to meanwhile: it attacks the target, as Interact does with nothing
+	-- nearer to interact with.
+	local attack = CreateFrame("Button", "FreeControlAttack", header, "SecureActionButtonTemplate")
+	attack:RegisterForClicks("AnyDown", "AnyUp")
+	attack:SetAttribute("useOnKeyDown", true)
+	attack:SetAttribute("type", "macro")
+	attack:SetAttribute("macrotext", "/startattack")
 	for _, set in ipairs(Layout.SETS) do
 		header:SetFrameRef("fc-set" .. set, ns.Bars.sets[set])
 		for index = 1, 8 do
@@ -771,6 +793,9 @@ function Bindings:Apply()
 	header:SetAttribute("fc-r", nil)
 	header:SetAttribute("fc-before-triggers", nil)
 	header:SetAttribute("fc-enabled", true)
+	-- The driver says when the player is in a fight with a living enemy targeted, at once and from
+	-- then on (it follows the target and its death by itself).
+	RegisterStateDriver(header, "fc-fight", Bindings.FIGHT_CONDITION)
 
 	for side = 1, 2 do
 		SetOverrideBindingClick(header, true, db.modKeys[side], self.triggers[side]:GetName(), "LeftButton")
@@ -784,6 +809,8 @@ function Bindings:Clear()
 	local header = self.header
 	TellMouseMode(header)
 	header:SetAttribute("fc-enabled", nil)
+	UnregisterStateDriver(header, "fc-fight")
+	header:SetAttribute("state-fc-fight", nil)
 	header:SetAttribute("fc-locked-set", nil)
 	header:SetAttribute("fc-l", nil)
 	header:SetAttribute("fc-r", nil)

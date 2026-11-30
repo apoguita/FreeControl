@@ -508,6 +508,10 @@ local function Build(panel)
 	y = Action(panel, left, y, "Other buttons...", "The bumpers, stick clicks, Start, Back and paddles are ordinary buttons: FreeControl does not use them, and each does whatever you bind it to. This opens the page where you give them jobs, such as turning the bar's page. Buttons pressed together can have a job as well: that is the Combinations page.", function()
 		Options:OpenButtons()
 	end, "Bumpers, paddles")
+	y = Check(panel, left, y, "Controller in quest and flight windows", "While you talk to a quest giver or a flight master, the D-pad moves a highlight over what can be pressed, A presses it and B closes the window: accept a quest, choose its reward, pick where to fly. The D-pad also scrolls a long quest text. The bar has its buttons back when the window closes. Not in a fight.", "menuNav")
+	y = Check(panel, left, y, "Minimap button", "A button on the edge of the minimap that opens these settings, and closes them again. Drag it to move it round the minimap. Without it the settings are opened by typing /fc.", "minimapIcon", function(value)
+		ns.Minimap:SetShown(value)
+	end)
 
 	y = -78
 	y = Heading(panel, "Controller", right, y)
@@ -1625,6 +1629,8 @@ local HELP = {
 	"/fc click left | right <BUTTON> - the button that clicks while the mouse pointer is out (game = leave it to the game)",
 	"/fc pointer <50-300> - how fast the stick moves the mouse pointer, in percent",
 	"/fc scroll on | off - while the mouse pointer is out, the triggers are the mouse wheel: left up, right down",
+	"/fc menus on | off - the D-pad, A and B work the quest and flight master windows",
+	"/fc minimap on | off - show or hide the minimap button that opens the settings",
 	"/fc chat - the settings of the chat keyboard and the quick phrases",
 	"/fc keyboard - open the chat with the keyboard, or close it (on | off: the keyboard itself)",
 	"/fc keyboard unlock | lock | reset | scale <0.4-2> - move the keyboard, put it back, or change its size (forget: empty the words it learned)",
@@ -1771,6 +1777,10 @@ SlashCmdList.FREECONTROL = function(message)
 		if SetClick(first == "left" and 1 or 2, second == "game" and "game" or second:upper()) and not InCombatLockdown() then
 			ns.Print(("Mouse clicks: %s."):format(ns.Mouse:DescribeClicks()))
 		end
+	elseif command == "menus" and ns.IsOneOf(first, "on", "off") then
+		Set("menuNav", first == "on")
+	elseif command == "minimap" and ns.IsOneOf(first, "on", "off") then
+		ns.Minimap:SetShown(first == "on")
 	elseif command == "scroll" and ns.IsOneOf(first, "on", "off") then
 		Set("mouseScroll", first == "on")
 	elseif command == "chat" then

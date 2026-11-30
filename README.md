@@ -138,7 +138,8 @@ because Blizzard's bar would be bound to the same buttons.
   *Stances and forms* below).
 - **Interact:** X runs the game's Interact command with "Enable Interact Key" behaviour switched
   on, so it loots the corpse next to you, talks to the NPC in front of you or opens the chest, and
-  attacks your target when there is nothing to interact with.
+  attacks your target when there is nothing to interact with. In a fight with a living enemy
+  targeted it only attacks: corpses wait to be looted or skinned until the target is dead.
 - **Mouse mode:** press Y, the button that wears FreeControl's mascot (a little black dog that is
   half chihuahua, half beetle), and the right stick steers the mouse pointer. Click the left stick for
   the left mouse button (hold it to drag a spell onto the bar) and the right stick for the right
@@ -338,7 +339,8 @@ when FreeControl is switched off.
 ## How it compares
 
 - **Blizzard's Gamepad UI mode** is the game's whole controller interface: hotbar, menus,
-  targeting and layout together. FreeControl is only the hotbar. It shows the same action slots
+  targeting and layout together. FreeControl is the hotbar, plus the D-pad, A and B in the quest,
+  NPC talk and flight master windows; every other window is worked with the mouse pointer. It shows the same action slots
   and stands down whenever that mode is on, so you can go back and forth without setting anything
   up twice.
 - **[ConsolePort](https://github.com/seblindfors/ConsolePort)** is a complete controller interface

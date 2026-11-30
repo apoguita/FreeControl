@@ -200,6 +200,16 @@ test("each talent group has a layout of its own: its slots and its jobs come bac
 	eq(Spell(lt), 9003, "/fc specs off: the bar stays as it is on a switch")
 end)
 
+-- The state drivers that follow the stance or form: every one but the driver that follows the
+-- fight for Interact (Bindings.FIGHT_CONDITION), which runs whenever FreeControl is active.
+local function StanceDrivers()
+	local found = {}
+	for _, driver in ipairs(M.drivers) do
+		if driver.attribute ~= "state-fc-fight" then found[#found + 1] = driver end
+	end
+	return found
+end
+
 test("Forever talent groups select independent bar settings and share character bindings", function()
 	local group = 1
 	C_SpecializationInfo = { GetActiveSpecGroup = function() return group end }
@@ -271,6 +281,33 @@ test("default bindings: D-pad slots, Interact / mouse cursor / Cancel / Jump", f
 	eq(Binding("PAD4"), "click:FreeControlMouse", "Y = mouse cursor on / off, through the secure mouse button")
 	eq(Binding("PAD2"), "cmd:TOGGLEGAMEMENU", "B = cancel")
 	eq(Binding("PAD1"), "cmd:JUMP", "A = jump")
+end)
+
+test("in a fight with a living enemy targeted, Interact attacks it and leaves corpses alone", function()
+	Load()
+	M.targetHarm = true
+	M.RunDrivers()
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "out of combat an enemy targeted changes nothing")
+	M.EnterCombat()
+	M.RunDrivers()
+	eq(Binding("PAD3"), "click:FreeControlAttack", "in the fight X attacks the target")
+	eq(M.frames.FreeControlAttack:GetAttribute("macrotext"), "/startattack", "which is all the button does")
+	eq(Binding("PAD1"), "cmd:JUMP", "the other commands are as they were")
+	M.targetDead = true
+	M.RunDrivers()
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "the target died: X loots and skins again, still in the fight")
+	M.targetDead = false
+	M.RunDrivers()
+	eq(Binding("PAD3"), "click:FreeControlAttack", "another living enemy")
+	M.targetHarm = false
+	M.RunDrivers()
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "no enemy targeted: Interact")
+	M.targetHarm = true
+	M.RunDrivers()
+	M.LeaveCombat()
+	M.RunDrivers()
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "the fight is over")
+	M.targetHarm, M.targetDead = false, false
 end)
 
 test("a key casts once, on press; the button looks held meanwhile and springs back, in combat too", function()
@@ -994,7 +1031,7 @@ test("any class can ask for two changing sets, or two and the D-pad", function()
 	eq(Slots(0), "93 94 95 96 - - - -", "D-pad joins in")
 	SlashCmdList.FREECONTROL("stance none")
 	truthy(Printed("Changes with your stance or form: nothing%."), "and when nothing does")
-	eq(#M.drivers, 0, "no driver is left behind")
+	eq(#StanceDrivers(), 0, "no driver is left behind")
 	for set = 0, 3 do eq(Slots(set), CASTER[set], "everything back on its plain slot, set " .. set) end
 	M.printed = {}
 	SlashCmdList.FREECONTROL("stance sideways")
@@ -1140,7 +1177,7 @@ test("with the regular action bars as the slots, automatic leaves every stance a
 	M.class = "DRUID"
 	Load({ slotSource = "bars" })
 	eq(#ns.Layout.GetStanceGroups(), 0, "nothing changes with the stance")
-	eq(#M.drivers, 0, "no drivers")
+	eq(#StanceDrivers(), 0, "no drivers")
 	M.ShapeshiftTo("Cat Form")
 	eq(Slots(1), "61 62 63 64 65 66 67 68", "the left set stays on the Bottom Left bar")
 	eq(Slots(0), "37 38 39 40 - - - -", "and the D-pad on the Left bar")
@@ -1254,6 +1291,185 @@ test("slash commands", function()
 	truthy(Printed("State: active"), "status prints")
 	SlashCmdList.FREECONTROL("nonsense")
 	truthy(Printed("/fc status"), "help prints")
+end)
+
+test("the minimap button opens the settings and closes them, can be dragged, and can be switched off", function()
+	Minimap = CreateFrame("Frame", "Minimap")
+	Minimap:SetSize(140, 140)
+	Minimap.__center = { 1000, 800 }
+	local pointer = { 1000, 900 }
+	GetCursorPosition = function() return pointer[1], pointer[2] end
+	SettingsPanel = CreateFrame("Frame", "SettingsPanel")
+	SettingsPanel:Hide()
+	Load()
+	local button = M.frames.FreeControlMinimapButton
+	truthy(button and button:IsShown(), "there from the start")
+	eq(button:GetParent(), Minimap, "on the minimap")
+
+	M.opened = {}
+	button:GetScript("OnClick")(button, "LeftButton")
+	eq(M.opened[1], "FreeControl", "a click opens the settings page")
+	SettingsPanel:Show()
+	button:GetScript("OnClick")(button, "LeftButton")
+	eq(SettingsPanel:IsShown(), false, "and another closes the settings window")
+	eq(#M.opened, 1, "without opening anything")
+
+	button:GetScript("OnDragStart")(button)
+	button:GetScript("OnUpdate")(button)
+	eq(ns.db.minimapAngle, 90, "dragged to the top of the minimap")
+	truthy(math.abs(button.__calls.SetPoint[4]) < 0.001, "it is over the middle")
+	eq(button.__calls.SetPoint[5], 75, "just outside the edge")
+	button:GetScript("OnDragStop")(button)
+	eq(button:GetScript("OnUpdate"), nil, "let go")
+
+	Open(ns.Options.panel)
+	local box
+	for _, frame in ipairs(M.all) do
+		if frame.Text and frame.Text:GetText() == "Minimap button" then box = frame end
+	end
+	truthy(box and box:GetChecked(), "a tick box for it on the settings page, ticked")
+	box:SetChecked(false)
+	box:GetScript("OnClick")(box)
+	eq(button:IsShown(), false, "unticked, the button is gone")
+	SlashCmdList.FREECONTROL("minimap on")
+	truthy(button:IsShown() and box:GetChecked(), "/fc minimap on brings it back and ticks the box")
+	SlashCmdList.FREECONTROL("minimap off")
+	eq(button:IsShown(), false, "/fc minimap off hides it")
+	eq(ns.db.minimapIcon, false, "and that is remembered")
+	M.EnterCombat()
+	SlashCmdList.FREECONTROL("minimap on")
+	truthy(button:IsShown(), "back, in a fight too")
+	M.LeaveCombat()
+	eq(button.__calls.SetPoint[5], 75, "where it was left")
+	Minimap, GetCursorPosition, SettingsPanel = nil, nil, nil
+end)
+
+-- A window of the game's with buttons in it, as far as Menus.lua looks at one: where each button
+-- is, whether it shows, and what a click on it does.
+local function FakeButton(name, parent, x, y)
+	local button = CreateFrame("Button", name, parent)
+	button.__center = { x, y }
+	button.clicked = 0
+	function button:Click()
+		self.clicked = self.clicked + 1
+	end
+	return button
+end
+
+test("the D-pad, A and B work the quest window: accept, choose a reward, complete, close", function()
+	HideUIPanel = HideUIPanel or function(frame) frame:Hide() end
+	QuestFrame = CreateFrame("Frame", "QuestFrame")
+	QuestFrame:Hide()
+	QuestFrameDetailPanel = CreateFrame("Frame", "QuestFrameDetailPanel", QuestFrame)
+	QuestFrameAcceptButton = FakeButton("QuestFrameAcceptButton", QuestFrameDetailPanel, 100, 50)
+	QuestFrameDeclineButton = FakeButton("QuestFrameDeclineButton", QuestFrameDetailPanel, 300, 50)
+	QuestFrameRewardPanel = CreateFrame("Frame", "QuestFrameRewardPanel", QuestFrame)
+	QuestFrameRewardPanel:Hide()
+	QuestFrameCompleteQuestButton = FakeButton("QuestFrameCompleteQuestButton", QuestFrameRewardPanel, 100, 50)
+	local first = FakeButton("QuestInfoRewardsFrameQuestInfoItem1", QuestFrameRewardPanel, 100, 200)
+	local second = FakeButton("QuestInfoRewardsFrameQuestInfoItem2", QuestFrameRewardPanel, 260, 200)
+	local third = FakeButton("QuestInfoRewardsFrameQuestInfoItem3", QuestFrameRewardPanel, 100, 150)
+	local given = FakeButton("QuestInfoRewardsFrameQuestInfoItem4", QuestFrameRewardPanel, 100, 100)
+	first.type, second.type, third.type, given.type = "choice", "choice", "choice", "reward"
+	QuestInfoRewardsFrame = { RewardButtons = { first, second, third, given } }
+	Load()
+	local menus = ns.Menus
+	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "with no window open the D-pad is the bar's")
+
+	QuestFrame:Show()
+	truthy(menus:IsActive(), "the quest window opened: it has the controller")
+	eq(Binding("PADDLEFT"), "click:FreeControlMenuPadPADDLEFT", "the D-pad moves the highlight")
+	eq(Binding("PAD1"), "click:FreeControlMenuPadPAD1", "A presses")
+	eq(Binding("PAD2"), "click:FreeControlMenuPadPAD2", "B closes")
+	eq(Binding("PADLTRIGGER"), nil, "and the bar has let go of the triggers too")
+	eq(menus.focus, QuestFrameAcceptButton, "the highlight starts on Accept")
+	truthy(M.frames.FreeControlMenuFocus:IsShown(), "and shows")
+	M.Tap("PADDRIGHT")
+	eq(menus.focus, QuestFrameDeclineButton, "right: Decline")
+	M.Tap("PADDRIGHT")
+	eq(menus.focus, QuestFrameDeclineButton, "there is nothing further right")
+	M.Tap("PADDLEFT")
+	M.Tap("PAD1")
+	eq(QuestFrameAcceptButton.clicked, 1, "A accepts the quest")
+	eq(QuestFrameDeclineButton.clicked, 0, "and nothing else")
+
+	-- The talk goes on in the same window: the quest is handed in and there is a reward to choose.
+	QuestFrameDetailPanel:Hide()
+	QuestFrameRewardPanel:Show()
+	M.Advance(0.2)
+	eq(menus.focus, first, "the highlight is on the first reward to choose from")
+	M.Tap("PADDRIGHT")
+	eq(menus.focus, second, "the one beside it")
+	M.Tap("PADDLEFT")
+	M.Tap("PADDDOWN")
+	eq(menus.focus, third, "the row below")
+	M.Tap("PADDDOWN")
+	eq(menus.focus, QuestFrameCompleteQuestButton, "below the last choice comes Complete Quest: what is given anyway is passed over")
+	M.Tap("PADDUP")
+	eq(menus.focus, third, "and up from it the last choice")
+	M.Tap("PAD1")
+	eq(third.clicked, 1, "A picks the reward")
+	eq(menus.focus, QuestFrameCompleteQuestButton, "and the highlight goes to Complete Quest")
+	M.Tap("PAD1")
+	eq(QuestFrameCompleteQuestButton.clicked, 1, "which the next A presses")
+
+	M.EnterCombat()
+	eq(menus:IsActive(), false, "a fight starts: the controller is the bar's")
+	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "with its buttons back")
+	M.LeaveCombat()
+	truthy(menus:IsActive(), "and the window's again when the fight is over")
+
+	M.Tap("PAD2")
+	eq(QuestFrame:IsShown(), false, "B closes the window")
+	eq(menus:IsActive(), false, "which gives the controller back")
+	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "the D-pad is the bar's")
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "X is Interact")
+	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "and the triggers are triggers")
+	eq(M.frames.FreeControlMenuFocus:IsShown(), false, "the highlight is gone")
+
+	SlashCmdList.FREECONTROL("menus off")
+	QuestFrame:Show()
+	eq(menus:IsActive(), false, "/fc menus off: the window is left to the mouse")
+	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "and the bar keeps its buttons")
+	SlashCmdList.FREECONTROL("menus on")
+	truthy(menus:IsActive(), "/fc menus on, with the window open: it has the controller at once")
+	QuestFrame:Hide()
+	QuestFrame, QuestFrameDetailPanel, QuestFrameRewardPanel, QuestInfoRewardsFrame = nil, nil, nil, nil
+	QuestFrameAcceptButton, QuestFrameDeclineButton, QuestFrameCompleteQuestButton = nil, nil, nil
+end)
+
+test("the D-pad picks where to fly on the flight master's map, and A flies there", function()
+	HideUIPanel = HideUIPanel or function(frame) frame:Hide() end
+	TaxiFrame = CreateFrame("Frame", "TaxiFrame")
+	TaxiFrame:Hide()
+	local kinds = { "CURRENT", "REACHABLE", "REACHABLE", "DISTANT", "REACHABLE" }
+	local places = { { 300, 300 }, { 500, 320 }, { 320, 420 }, { 310, 310 }, { 100, 100 } }
+	local nodes = {}
+	for index, place in ipairs(places) do
+		nodes[index] = FakeButton("TaxiButton" .. index, TaxiFrame, place[1], place[2])
+		_G["TaxiButton" .. index] = nodes[index]
+	end
+	NumTaxiNodes = function() return #kinds end
+	TaxiNodeGetType = function(index) return kinds[index] end
+	Load()
+	local menus = ns.Menus
+	TaxiFrame:Show()
+	truthy(menus:IsActive(), "the flight map has the controller")
+	eq(menus.focus, nodes[3], "the highlight starts on the place nearest to where you are that can be flown to")
+	M.Tap("PADDRIGHT")
+	eq(menus.focus, nodes[2], "right: the place to the east")
+	M.Tap("PADDLEFT")
+	eq(menus.focus, nodes[3], "and back")
+	M.Tap("PADDLEFT")
+	eq(menus.focus, nodes[5], "left again: the place to the south-west, past the ones that cannot be flown to")
+	M.Tap("PAD1")
+	eq(nodes[5].clicked, 1, "A takes the flight")
+	eq(nodes[1].clicked + nodes[4].clicked, 0, "where you are and where you cannot go are never pressed")
+	M.Tap("PAD2")
+	eq(TaxiFrame:IsShown(), false, "B closes the map")
+	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "and the bar has its buttons back")
+	TaxiFrame, NumTaxiNodes, TaxiNodeGetType = nil, nil, nil
+	for index = 1, #places do _G["TaxiButton" .. index] = nil end
 end)
 
 test("the settings page builds and reflects the saved settings", function()
@@ -3387,12 +3603,12 @@ end)
 test("one driver follows the stance for the whole bar, and none is left when nothing changes", function()
 	M.class = "DRUID"
 	Load()
-	eq(#M.drivers, 1, "one driver, on the secure header")
-	eq(M.drivers[1].frame, M.frames.FreeControlHeader, "that frame")
-	eq(M.drivers[1].values, "[bonusbar:1] 1; [bonusbar:2] 2; [bonusbar:3] 3; [bonusbar:4] 4; [bonusbar:5] 5; 0", "asking which stance bar is up")
+	eq(#StanceDrivers(), 1, "one driver, on the secure header")
+	eq(StanceDrivers()[1].frame, M.frames.FreeControlHeader, "that frame")
+	eq(StanceDrivers()[1].values, "[bonusbar:1] 1; [bonusbar:2] 2; [bonusbar:3] 3; [bonusbar:4] 4; [bonusbar:5] 5; 0", "asking which stance bar is up")
 	M.ShapeshiftTo("Cat Form")
 	SlashCmdList.FREECONTROL("stance none")
-	eq(#M.drivers, 0, "none with nothing to change")
+	eq(#StanceDrivers(), 0, "none with nothing to change")
 	ShowsPage(1, "and the buttons are back on their plain slots, form or no form")
 	M.ShapeshiftTo("Bear Form")
 	ShowsPage(1, "and stay there")

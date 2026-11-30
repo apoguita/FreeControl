@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- New: the controller works the quest and flight master windows. While you talk to a quest giver, an NPC with things to say, or a flight master, the D-pad moves a gold highlight over what can be pressed, A presses it and B closes the window: accept a quest, pick it from an NPC's list, choose its reward and complete it, pick where to fly. What is highlighted shows its tooltip, so a reward's stats and a flight's name and price can be read. The D-pad also scrolls a quest text that is longer than its window. The bar lets go of its buttons while such a window is open and has them back when it closes. It does not work in a fight. "Controller in quest and flight windows" on the settings page, or `/fc menus off`, leaves the windows to the mouse.
+
+- New: a button on the minimap. A click opens FreeControl's settings and another closes them, so they no longer take typing `/fc`. Drag it to move it round the minimap. "Minimap button" on the settings page, or `/fc minimap off`, takes it away.
+
+- Fixed: in a fight, the Interact button went for a corpse lying nearby instead of the enemy you were fighting, and skinning or looting it stopped your attack. While you are in a fight with a living enemy targeted, Interact now attacks it and leaves everything else alone; once the target is dead or the fight is over it loots, skins and talks again.
+
 - New: each talent group (spec) has a layout of its own, like another character. Before, switching spec changed only the few buttons the game keeps on its regular action bars and left everything else on the bar as it was. Now what is on every button, on every page and in every stance, and which buttons have jobs, is kept for each talent group and put back when you switch to it. A talent group starts as a copy of what you had the first time you switch to it, and is its own from then on. A spell the talent group does not have leaves its button empty, and chat says how many. `/fc specs off` goes back to one shared layout.
 
 - Changed: the Other buttons page and the Combinations page are for the account now, not for one character. The jobs of the bumpers, stick clicks, paddles and extra buttons, the combinations and the buttons to hold are the same on all your characters: set them once, and each character is given them when it enters the world. The first character you play with this version is the one the account starts from; a character that comes after it gets the account's in place of its own.

@@ -44,6 +44,9 @@ local DEFAULTS = {
 	manageGamepad = true,  -- turn controller input (GamePadEnable) on while FreeControl is active
 	softInteract = true,   -- make the Interact command pick nearby loot, NPCs and objects by itself
 	interactReach = true,  -- use the Gamepad UI's wider interact arc and range
+	menuNav = true,        -- the D-pad, A and B work the quest and flight master windows (Menus.lua)
+	minimapIcon = true,    -- a button on the minimap that opens and closes the settings (Minimap.lua)
+	minimapAngle = 215,    -- where on the minimap's edge it sits, in degrees
 	frontTargeting = false, -- the enemy the game picks for you has to be in front of you, as in Gamepad UI mode
 	keys = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN", "PAD3", "PAD4", "PAD2", "PAD1" },
 	modKeys = { "PADLTRIGGER", "PADRTRIGGER" },
@@ -235,7 +238,7 @@ local function Sanitize(db)
 	end
 	if type(db.mouseStep) ~= "number" then Reset("mouseStep") end
 	if db.mouseNews ~= nil and not IsRole(db.mouseNews) then db.mouseNews = nil end
-	for _, key in ipairs({ "mouseMode", "gamePointer", "frontTargeting", "toggleLayers", "mouseScroll", "specLayouts" }) do
+	for _, key in ipairs({ "mouseMode", "gamePointer", "frontTargeting", "minimapIcon", "menuNav", "toggleLayers", "mouseScroll", "specLayouts" }) do
 		if type(db[key]) ~= "boolean" then Reset(key) end
 	end
 	for modifier, button in pairs(db.standIns) do
@@ -443,6 +446,9 @@ function ns.Refresh()
 	end
 	if ns.Options then
 		ns.Options:Sync()
+	end
+	if ns.Menus then
+		ns.Menus:Update()
 	end
 end
 

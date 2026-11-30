@@ -84,6 +84,8 @@ local M = {
 	spellNames = {},       -- [spell id] = name, for spells that are not in the book
 	overlayed = {},        -- [spell id] = true while the game says the spell has procced
 	stealthed = false,
+	targetHarm = false, -- the target can be attacked ([harm])
+	targetDead = false, -- and is dead ([dead])
 	guid = "Player-1-00000001",
 	refusePlace = false,   -- a client that will not take what is dropped on a slot
 	refusePickup = false,  -- a client that will not hand over a spell from the spell book
@@ -1076,6 +1078,10 @@ local function conditionHolds(condition)
 		holds = M.stealthed
 	elseif name == "combat" then
 		holds = M.combat
+	elseif name == "harm" then
+		holds = M.targetHarm
+	elseif name == "dead" then
+		holds = M.targetDead
 	else
 		error("mock does not model the macro condition [" .. condition .. "]")
 	end

@@ -389,12 +389,15 @@ end
 -- bumpers, which the bar does not bind.
 function CK:SyncInput()
     if not ns.db or InCombatLockdown() then return end
-    if self:HasController() then
+    -- The quest and flight master windows take the same buttons (Menus.lua)
+    if self:HasController() or (ns.Menus ~= nil and ns.Menus:IsActive()) then
         ns.Bindings:Suspend()
     else
         ns.Bindings:Resume()
     end
     if ns.IsActive() then ns.CVars:Apply() end
+    -- The keyboard closed over one of those windows: the window has the controller again
+    if ns.Menus then ns.Menus:Update() end
 end
 
 -- The windows are worked with the D-pad and the left stick. While

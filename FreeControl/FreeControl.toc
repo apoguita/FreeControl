@@ -20,6 +20,7 @@ Bindings.lua
 Mouse.lua
 Ranks.lua
 Specs.lua
+Minimap.lua
 Chat/Core.lua
 Chat/Locale.lua
 Chat/Dict_frFR.lua
@@ -38,4 +39,5 @@ Chat/Keyboard.lua
 Chat/Input.lua
 Chat/Phrases.lua
 Chat/Chat.lua
+Menus.lua
 Options.lua
