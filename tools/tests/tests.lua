@@ -1376,18 +1376,25 @@ test("the D-pad, A and B work the quest window: accept, choose a reward, complet
 	local menus = ns.Menus
 	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "with no window open the D-pad is the bar's")
 
+	-- The game keeps Accept switched off while the quest's text is being written out.
+	QuestFrameAcceptButton.__enabled = false
 	QuestFrame:Show()
 	truthy(menus:IsActive(), "the quest window opened: it has the controller")
+	eq(menus.focus, QuestFrameDeclineButton, "with Accept still switched off there is only Decline")
+	QuestFrameAcceptButton.__enabled = true
+	M.Advance(0.2)
 	eq(Binding("PADDLEFT"), "click:FreeControlMenuPadPADDLEFT", "the D-pad moves the highlight")
 	eq(Binding("PAD1"), "click:FreeControlMenuPadPAD1", "A presses")
 	eq(Binding("PAD2"), "click:FreeControlMenuPadPAD2", "B closes")
 	eq(Binding("PADLTRIGGER"), nil, "and the bar has let go of the triggers too")
-	eq(menus.focus, QuestFrameAcceptButton, "the highlight starts on Accept")
+	eq(menus.focus, QuestFrameAcceptButton, "the highlight goes to Accept as soon as it can be pressed")
 	truthy(M.frames.FreeControlMenuFocus:IsShown(), "and shows")
 	M.Tap("PADDRIGHT")
 	eq(menus.focus, QuestFrameDeclineButton, "right: Decline")
 	M.Tap("PADDRIGHT")
 	eq(menus.focus, QuestFrameDeclineButton, "there is nothing further right")
+	M.Advance(0.2)
+	eq(menus.focus, QuestFrameDeclineButton, "and once the player has moved it, the highlight stays where it was put")
 	M.Tap("PADDLEFT")
 	M.Tap("PAD1")
 	eq(QuestFrameAcceptButton.clicked, 1, "A accepts the quest")

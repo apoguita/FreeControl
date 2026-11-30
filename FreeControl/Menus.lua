@@ -342,19 +342,30 @@ local function First(window)
 end
 
 -- Looks at the open window again: its buttons, and whether the highlight is still on one.
+--
+-- Until the player moves it, the highlight stays on the window's first choice as that changes.
+-- It does change: the game keeps Accept switched off while a quest's text is still being written
+-- out, so a window that has just opened has only Decline to offer, and Accept a moment later.
+-- A highlight left where it first landed would sit on Decline.
 function Menus:Look()
 	local window = self.read()
 	self.window = window
 	local focus = self.focus
 	if not (focus and (IndexOf(window.list, focus) or IndexOf(window.footer, focus))) then
 		local edge = self.edge and window.list[self.edge > 0 and #window.list or 1]
+		if not edge then
+			self.moved = false
+		end
 		self:SetFocus(edge or First(window))
+	elseif not self.moved then
+		self:SetFocus(First(window))
 	end
 	self.edge = nil
 end
 
 function Menus:Move(direction)
 	self:Look()
+	self.moved = true
 	local window, focus = self.window, self.focus
 	if not focus then
 		-- Nothing to pick: the D-pad still reads the text.
@@ -399,6 +410,7 @@ function Menus:Press()
 	end
 	local inList = IndexOf(window.list, focus) ~= nil
 	local press = window.press and window.press[focus] or Pressed(focus)
+	self.moved = true
 	press()
 	if not self.active then
 		return -- the press closed the window
@@ -494,7 +506,7 @@ function Menus:Update()
 	end
 	ClearOverrideBindings(self.owner)
 	self:SetFocus(nil)
-	self.frameShown, self.read, self.window = frame, read, nil
+	self.frameShown, self.read, self.window, self.moved = frame, read, nil, false
 	self.active = frame ~= nil
 	if frame then
 		for key in pairs(KEYS) do
