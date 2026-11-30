@@ -553,7 +553,12 @@ function Bindings:Create()
 		if self:GetAttribute("fc-enabled") then
 			self:RunAttribute("fc-apply")
 		end
+		self:CallMethod("FreeControl_OnFight")
 	]])
+	-- The Interact button's picture follows at once (Buttons.lua). Nothing protected in there.
+	function header:FreeControl_OnFight()
+		ns.Buttons:UpdateInteractCues()
+	end
 	-- What Interact is bound to meanwhile: it attacks the target, as Interact does with nothing
 	-- nearer to interact with.
 	local attack = CreateFrame("Button", "FreeControlAttack", header, "SecureActionButtonTemplate")

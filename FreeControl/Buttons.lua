@@ -543,6 +543,7 @@ local watchRoleKeys = false
 
 local animator = CreateFrame("Frame")
 animator:Hide()
+local CUE_EVERY, sinceCues = 0.25, 0 -- how often the Interact button's picture is looked at again
 
 local function ApplyPress(frame, amount)
 	local fc = frame.fc
@@ -593,6 +594,11 @@ animator:SetScript("OnUpdate", function(self, elapsed)
 			local left = 1 - age / RELEASE_TIME
 			ApplyPress(frame, left * left) -- quick at first, settling at the end
 		end
+	end
+	sinceCues = sinceCues + elapsed
+	if sinceCues >= CUE_EVERY then
+		sinceCues = 0
+		ns.Try(Buttons.UpdateInteractCues, Buttons)
 	end
 	if watchRoleKeys then
 		WatchRoleKeys()
@@ -849,6 +855,23 @@ local function CreateRoleWidget(set, index, parent)
 	lit:SetAlpha(0)
 	widget.fc.lit = lit
 	widget.fc.pressParts[#widget.fc.pressParts + 1] = { texture = lit, crop = 0 }
+	-- What Interact would do right now, drawn over the button's own symbol (UpdateInteractCue): a
+	-- dark disc inside the ring, or the attack's own icon, and on the disc the game's picture for
+	-- the thing in reach.
+	local inset = Layout.BUTTON_SIZE * 0.2
+	local disc = widget:CreateTexture(nil, "ARTWORK", nil, 0)
+	disc:SetPoint("TOPLEFT", inset, -inset)
+	disc:SetPoint("BOTTOMRIGHT", -inset, inset)
+	local discMask = widget:CreateMaskTexture()
+	discMask:SetTexture(ART .. "Round-Mask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	discMask:SetAllPoints(disc)
+	disc:AddMaskTexture(discMask)
+	disc:Hide()
+	local cue = widget:CreateTexture(nil, "ARTWORK", nil, 1)
+	cue:SetPoint("TOPLEFT", inset + 1, -inset - 1)
+	cue:SetPoint("BOTTOMRIGHT", -inset - 1, inset + 1)
+	cue:Hide()
+	widget.fc.disc, widget.fc.cue = disc, cue
 	widget:SetScript("OnMouseDown", OnMouseDown)
 	widget:SetScript("OnMouseUp", OnMouseUp)
 	widget:SetScript("OnEnter", RoleTooltip)
@@ -862,6 +885,73 @@ local function CreateRoleWidget(set, index, parent)
 end
 
 local mouseLit = false -- the controller's mouse pointer is out
+
+-- The Interact button shows what a press would do: the attack's icon with an enemy to fight, and
+-- otherwise the game's own picture for the thing in reach, the one its mouse pointer turns into
+-- over it (a sack over a corpse to loot, a knife over one to skin, a pick over ore, a speech
+-- bubble over someone to talk to). The game draws that picture itself, into a texture it is
+-- handed (SetUnitCursorTexture); Blizzard's controller bar does the same for its own Interact
+-- button (Blizzard_GamepadActionBars/MainActionBarFrame.lua). With nothing in reach the button
+-- keeps its own symbol.
+--
+-- The order is the order a press goes by: in a fight with a living enemy targeted it attacks
+-- (the secure header's state, Bindings.lua); otherwise the game's Interact command takes the
+-- thing nearby before the target. All of it works in a fight; an answer the game seals there is
+-- not looked into.
+local ATTACK_SPELL = 6603 -- Auto Attack
+local interactWidgets = {} -- [widget] = true for a button that is Interact right now
+
+local function Holds(answer)
+	return ns.IsSealed(answer) or (answer and true or false)
+end
+
+local function AttackIcon()
+	local get = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
+	return get and get(ATTACK_SPELL) or "Interface\\Icons\\Ability_MeleeDamage"
+end
+
+-- "attack", "thing" (the game drew its picture into fc.cue) or nil for nothing to show.
+local function InteractCue(fc)
+	local header = ns.Bindings.header
+	if header and tonumber(header:GetAttribute("state-fc-fight")) == 1 then
+		return "attack"
+	end
+	if not SetUnitCursorTexture then
+		return nil
+	end
+	if Holds(SetUnitCursorTexture(fc.cue, "softinteract", nil, nil, false)) then
+		return "thing"
+	end
+	local hostile, dead = UnitCanAttack("player", "target"), UnitIsDead("target")
+	if not ns.IsSealed(hostile) and not ns.IsSealed(dead) and hostile and not dead then
+		return "attack"
+	end
+	if Holds(SetUnitCursorTexture(fc.cue, "target", nil, nil, false)) then
+		return "thing"
+	end
+	return nil
+end
+
+local function UpdateInteractCue(widget)
+	local fc = widget.fc
+	local cue = interactWidgets[widget] and widget:IsShown() and InteractCue(fc) or nil
+	if cue == "attack" then
+		fc.disc:SetTexture(AttackIcon())
+		fc.disc:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+	elseif cue == "thing" then
+		fc.disc:SetColorTexture(0.04, 0.07, 0.14, 1)
+	end
+	fc.disc:SetShown(cue ~= nil)
+	fc.cue:SetShown(cue == "thing")
+end
+
+-- Looked at a few times a second: what is in reach changes as the character walks, and the game
+-- announces only part of that. Also called when the fight's state changes (Bindings.lua).
+function Buttons:UpdateInteractCues()
+	for widget in pairs(interactWidgets) do
+		UpdateInteractCue(widget)
+	end
+end
 
 -- A button that changes to a stance or form wears that stance's own icon from the game, is lit
 -- while the character is in it, and dark while it cannot be changed to. Like every other icon
@@ -898,6 +988,8 @@ local function UpdateRoleWidget(widget)
 	fc.icon:SetVertexColor(shade, shade, shade)
 	ShowIcon(fc, kind == "cmd")
 	fc.lit:SetAlpha(lit and 1 or 0)
+	interactWidgets[widget] = (kind == "cmd" and command == "INTERACTTARGET") or nil
+	UpdateInteractCue(widget)
 end
 
 -- Called by Mouse.lua (in combat too) when the mouse pointer comes out or goes away. Alpha only.

@@ -1479,6 +1479,64 @@ test("the D-pad picks where to fly on the flight master's map, and A flies there
 	for index = 1, #places do _G["TaxiButton" .. index] = nil end
 end)
 
+test("the Interact button shows what a press would do: attack, or the game's picture for the thing in reach", function()
+	local drawn = {} -- [unit] = the picture the game has for it
+	SetUnitCursorTexture = function(texture, unit)
+		if drawn[unit] then
+			texture:SetTexture(drawn[unit])
+			return true
+		end
+		return false
+	end
+	local hostile, dead = false, false
+	UnitCanAttack = function() return hostile end
+	UnitIsDead = function() return dead end
+	Load()
+	local x = ns.Buttons.layerRole[0][5].fc
+	eq(x.disc:IsShown(), false, "nothing in reach: the button keeps its own symbol")
+	eq(x.cue:IsShown(), false, "with no picture over it")
+
+	drawn.softinteract = "Interface/Cursor/Mine"
+	M.Advance(0.3)
+	truthy(x.disc:IsShown() and x.cue:IsShown(), "ore in reach: a picture over the symbol")
+	eq(x.cue:GetTexture(), "Interface/Cursor/Mine", "the game's own picture for mining")
+	drawn.softinteract = "Interface/Cursor/Skin"
+	M.Advance(0.3)
+	eq(x.cue:GetTexture(), "Interface/Cursor/Skin", "a corpse to skin: the skinning knife")
+
+	hostile = true
+	M.Advance(0.3)
+	eq(x.cue:GetTexture(), "Interface/Cursor/Skin", "an enemy targeted out of a fight: Interact still takes the corpse nearby, and says so")
+	M.targetHarm = true
+	M.EnterCombat()
+	M.RunDrivers()
+	eq(x.cue:IsShown(), false, "in the fight a press attacks, whatever lies nearby")
+	truthy(x.disc:IsShown(), "and the button shows the attack")
+	truthy(tostring(x.disc:GetTexture()):find("Ability_MeleeDamage", 1, true), "by an attack's icon (Auto Attack's own where the game tells it)")
+	M.targetHarm, hostile = false, false
+	M.LeaveCombat()
+	M.RunDrivers()
+	eq(x.cue:GetTexture(), "Interface/Cursor/Skin", "the fight over: the corpse again")
+
+	drawn.softinteract = nil
+	hostile = true
+	M.Advance(0.3)
+	truthy(x.disc:IsShown() and not x.cue:IsShown(), "nothing nearby and an enemy targeted: attack")
+	hostile = false
+	drawn.target = "Interface/Cursor/Speak"
+	M.Advance(0.3)
+	eq(x.cue:GetTexture(), "Interface/Cursor/Speak", "someone targeted to talk to: the speech bubble")
+	drawn.target = nil
+	M.Advance(0.3)
+	eq(x.disc:IsShown(), false, "nothing again: the button's own symbol")
+
+	ns.Buttons.layerRole[0][8].fc.disc:Hide()
+	drawn.softinteract = "Interface/Cursor/Mine"
+	M.Advance(0.3)
+	eq(ns.Buttons.layerRole[0][8].fc.disc:IsShown(), false, "Jump and the other jobs never wear it")
+	SetUnitCursorTexture, UnitCanAttack, UnitIsDead = nil, nil, nil
+end)
+
 test("the settings page builds and reflects the saved settings", function()
 	Load()
 	local panel = ns.Options.panel

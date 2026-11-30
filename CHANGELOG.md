@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New: the Interact button shows what a press would do. With an enemy to fight it wears the attack's icon; otherwise it wears the game's own picture for the thing in reach, the one the mouse pointer turns into over it: a sack over a corpse to loot, a knife over one to skin, a pick over ore, a speech bubble over someone to talk to. With nothing in reach it keeps its own symbol.
+
 - New: the controller works the quest and flight master windows. While you talk to a quest giver, an NPC with things to say, or a flight master, the D-pad moves a gold highlight over what can be pressed, A presses it and B closes the window: accept a quest, pick it from an NPC's list, choose its reward and complete it, pick where to fly. What is highlighted shows its tooltip, so a reward's stats and a flight's name and price can be read. The D-pad also scrolls a quest text that is longer than its window. The bar lets go of its buttons while such a window is open and has them back when it closes. It does not work in a fight. "Controller in quest and flight windows" on the settings page, or `/fc menus off`, leaves the windows to the mouse.
 
 - New: a button on the minimap. A click opens FreeControl's settings and another closes them, so they no longer take typing `/fc`. Drag it to move it round the minimap. "Minimap button" on the settings page, or `/fc minimap off`, takes it away.
