@@ -904,6 +904,9 @@ end
 
 function IsKeyDown(key) return M.down[key] or false end
 
+-- Who is there, for ordinary code: the same answer the restricted environment gives.
+function UnitExists(unit) return unit == "player" or (M.units ~= nil and M.units[unit] == true) end
+
 -- Lets time pass: runs the OnUpdate script of every visible frame that has one.
 function M.Advance(seconds)
 	M.now = M.now + seconds

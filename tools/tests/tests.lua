@@ -1537,6 +1537,39 @@ test("the Interact button shows what a press would do: attack, or the game's pic
 	SetUnitCursorTexture, UnitCanAttack, UnitIsDead = nil, nil, nil
 end)
 
+test("a job that targets a party member is dark while there is nobody for it to target", function()
+	local roles = { "cmd:TARGETPARTYMEMBER1", "cmd:TARGETPARTYMEMBER3", "cmd:FREECONTROL_PARTYNEXT", "cmd:JUMP",
+		"cmd:INTERACTTARGET", "cmd:FREECONTROL_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:FREECONTROL_PARTYLAST" }
+	M.units = {}
+	Load({ roles = roles, mouseStep = 2 })
+	local function Shade(index)
+		return ns.Buttons.layerRole[0][index].fc.icon.calls.SetVertexColor[1]
+	end
+	eq(Shade(1), 0.4, "alone: Target party member 1 is dark")
+	eq(Shade(2), 0.4, "and so is 3")
+	eq(Shade(3), 0.4, "and next party member")
+	eq(Shade(8), 0.4, "and last")
+	eq(Shade(4), 1, "Jump is never dark")
+	eq(Shade(5), 1, "nor Interact")
+
+	M.units = { party1 = true }
+	M.Fire("GROUP_ROSTER_UPDATE")
+	eq(Shade(1), 1, "someone joined: their button is bright")
+	eq(Shade(2), 0.4, "the third place is still empty")
+	eq(Shade(3), 1, "next has someone to go to")
+	eq(Shade(8), 1, "and so has last")
+
+	M.units = { party1 = true, party3 = true }
+	M.EnterCombat()
+	M.Fire("GROUP_ROSTER_UPDATE")
+	eq(Shade(2), 1, "a third joined, in a fight: the button follows there too")
+	M.LeaveCombat()
+	M.units = {}
+	M.Fire("GROUP_ROSTER_UPDATE")
+	eq(Shade(1), 0.4, "the party broke up: dark again")
+	eq(Shade(3), 0.4, "all of them")
+end)
+
 test("the settings page builds and reflects the saved settings", function()
 	Load()
 	local panel = ns.Options.panel

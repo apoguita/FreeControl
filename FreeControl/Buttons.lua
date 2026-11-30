@@ -953,6 +953,40 @@ function Buttons:UpdateInteractCues()
 	end
 end
 
+-- A button that targets a party member is dark while there is nobody for it to target, like a
+-- spell that cannot be cast: the numbered ones (the game's own commands) while that place in the
+-- party is empty, and the four that step through the party while the player is in none.
+local PARTY_PLACE = {}
+for place = 1, 4 do
+	PARTY_PLACE["TARGETPARTYMEMBER" .. place] = place
+end
+local PARTY_STEP = {}
+for _, job in ipairs(Layout.PARTY_JOBS) do
+	PARTY_STEP[job[1]] = true
+end
+
+-- Whether someone is in that place of the party. In a fight the game may seal the answer; a
+-- sealed one is taken for yes, so that a button is never dark with someone there.
+local function InParty(place)
+	local there = UnitExists("party" .. place)
+	return ns.IsSealed(there) or (there and true or false)
+end
+
+local function NobodyToTarget(command)
+	local place = PARTY_PLACE[command]
+	if place then
+		return not InParty(place)
+	elseif PARTY_STEP[command] then
+		for other = 1, 4 do
+			if InParty(other) then
+				return false
+			end
+		end
+		return true
+	end
+	return false
+end
+
 -- A button that changes to a stance or form wears that stance's own icon from the game, is lit
 -- while the character is in it, and dark while it cannot be changed to. Like every other icon
 -- of the game's it is trimmed on a square button; the addon's own icons are drawn to the edge.
@@ -977,7 +1011,7 @@ local function UpdateRoleWidget(widget)
 			fc.icon:SetTexture(ART .. art)
 		end
 		lit = form and active or (mouseLit and command == Layout.CURSOR_COMMAND)
-		dark = form ~= nil and name ~= nil and castable == false
+		dark = (form ~= nil and name ~= nil and castable == false) or NobodyToTarget(command)
 	end
 	local crop = gameIcon and not fc.round and ICON_CROP or 0
 	if fc.iconPart.crop ~= crop then
@@ -1209,7 +1243,8 @@ end)
 -- A button that changes to a stance or form follows the game's own stance bar: which stances
 -- there are, which one the character is in, which can be changed to. Pictures only, so in a
 -- fight too.
-for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "UPDATE_SHAPESHIFT_USABLE" }) do
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "UPDATE_SHAPESHIFT_USABLE",
+	"GROUP_ROSTER_UPDATE" }) do
 	ns.On(event, function()
 		for _, layer in pairs(Buttons.layerRole) do
 			for _, widget in ipairs(layer) do UpdateRoleWidget(widget) end
