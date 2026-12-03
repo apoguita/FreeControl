@@ -1,12 +1,11 @@
 What goes in which field of the CurseForge project form (World of Warcraft > Addons).
 
 Project
-    id 1800965, slug free-control
-    https://authors.curseforge.com/#/projects/1800965/general
-    public page: https://www.curseforge.com/projects/1800965
+    not created yet. 1800965 (slug free-control) is FreeControl's, the addon this one was forked
+    from: Gamepad Unlocked needs a project of its own.
 
 Name
-    FreeControl - Controller & Gamepad Cross Hotbar
+    Gamepad Unlocked - Controller & Gamepad Cross Hotbar
 
     CurseForge search matches a project's name, summary and author, not its description, and puts
     name matches first. The words after the dash are what people type. The game's name and version
@@ -24,8 +23,8 @@ Summary
 Main category        Action Bars
 Additional category  Combat
 License              MIT License
-Source               https://github.com/skytruax/FreeControl
-Issues               https://github.com/skytruax/FreeControl/issues
+Source               https://github.com/apoguita/GamepadUnlocked
+Issues               https://github.com/apoguita/GamepadUnlocked/issues
 
 Logo
     curseforge/logo.png (400 x 400)
@@ -46,9 +45,9 @@ Files
     is public once CurseForge has reviewed it.
 
 Relations
-    none. FreeControl needs no other addon. A relation to an addon it merely resembles is not what
+    none. Gamepad Unlocked needs no other addon. A relation to an addon it merely resembles is not what
     the field is for.
 
 Later versions
-    The project id is in FreeControl/FreeControl.toc ("## X-Curse-Project-ID: 1800965"), so pushing
-    a version tag uploads the new file to CurseForge by itself.
+    Once the project exists, put its id in GamepadUnlocked/GamepadUnlocked.toc ("## X-Curse-Project-ID: <id>");
+    from then on pushing a version tag uploads the new file to CurseForge by itself.

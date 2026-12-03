@@ -2,7 +2,7 @@
 -- Puts the bar on the controller's slots, as it is in the game, fills some of them and holds the
 -- right trigger so the picture shows a set in use and the page arrows in the middle.
 -- The simulator ships no Blizzard art, so spell icons come out blank; the frames are ours.
-local ns = FreeControl
+local ns = GamepadUnlocked
 
 -- The simulator says where the controller's slots start but cannot say which are valid: three
 -- pages of 28 and five stance bars of 8 are, as in the client.
@@ -22,5 +22,5 @@ end
 A_Admin.FireEvent("ACTIONBAR_SLOT_CHANGED", 0)
 
 -- Out of combat, ordinary code may set the trigger flag and ask the header to apply it.
-FreeControlHeader:SetAttribute("fc-r", 1)
-FreeControlHeader:Execute([[ self:RunAttribute("fc-apply") ]])
+GamepadUnlockedHeader:SetAttribute("fc-r", 1)
+GamepadUnlockedHeader:Execute([[ self:RunAttribute("fc-apply") ]])

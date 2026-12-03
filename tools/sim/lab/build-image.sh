@@ -5,7 +5,7 @@
 #
 #   tools/sim/lab/build-image.sh [extra docker build options, e.g. --no-cache]
 #
-# What it fetches (about 180 MB, kept in ${XDG_CACHE_HOME:-~/.cache}/freecontrol-sim):
+# What it fetches (about 180 MB, kept in ${XDG_CACHE_HOME:-~/.cache}/gamepadunlocked-sim):
 #   * the prebuilt WoW Forever release of wow-ui-sim (github.com/Osso/wow-ui-sim, GPL-3.0)
 #   * that release's list of Blizzard UI files, used to verify the UI source the image fetches
 #   * wowless's API, CVar and event lists for the Forever client (github.com/wowless/wowless,
@@ -19,7 +19,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cache="${FREECONTROL_SIM_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/freecontrol-sim}"
+cache="${GAMEPADUNLOCKED_SIM_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/gamepadunlocked-sim}"
 image="${SIM_IMAGE:-simlab/wow-ui-sim-forever:0.1.41}"
 
 version="0.1.41"

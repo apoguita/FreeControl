@@ -9,7 +9,7 @@ since the first plan is listed at the end.
 
 ### Character settings and talent groups
 
-- `FreeControlCharacterDB` is saved per character. The first load copies the legacy account
+- `GamepadUnlockedCharacterDB` is saved per character. The first load copies the legacy account
   settings, including bindings and button roles. Edits on the Other buttons and Combinations
   pages save WoW's active binding map to the character binding set.
 - Forever's `C_SpecializationInfo.GetActiveSpecGroup()` and
@@ -50,7 +50,7 @@ both triggers again to unlock its layer. Assign **Return to main layer**
 under Other buttons, Combinations, or WoW's Key Bindings. Both selection and release run through
 secure click handlers in and out of combat.
 
-Uncheck **Toggle layers** in FreeControl settings for the original hold-to-shift behavior.
+Uncheck **Toggle layers** in Gamepad Unlocked settings for the original hold-to-shift behavior.
 
 ## The short version
 
@@ -86,7 +86,7 @@ works for the Druid and does nothing for the Warrior. That was the gap in 1.5.0.
 
 "Change with stance" on the settings page (called "Stance sets" up to 1.8.0). Its menu has
 Automatic, Nothing and a tick for each of the four layouts; the other choices below are still
-there for `/fc stance`:
+there for `/gpu stance`:
 
 | Choice | What changes with your stance or form |
 | --- | --- |
@@ -95,7 +95,7 @@ there for `/fc stance`:
 | Left trigger set, Right trigger set, Both triggers set | That set |
 | Left and right sets | Both of them |
 | Left, right and D-pad | Both of them and the four D-pad slots |
-| My own pick | The layouts ticked at the bottom of the menu (`/fc stance custom main lt rt both`): Main and up to two of the three trigger sets |
+| My own pick | The layouts ticked at the bottom of the menu (`/gpu stance custom main lt rt both`): Main and up to two of the three trigger sets |
 
 With the player's own pick, Main changes with the form on the stance page alone, as the trigger
 sets do, so the other pages are the same in every stance. With a ready-made choice Main still
@@ -164,7 +164,7 @@ What counts as a stance or form is whatever the game lists on its own stance bar
 ## A button of its own for a stance
 
 Blizzard's Gamepad UI gives Druids, Warriors and Paladins a control of their own for this: a
-flyout of the class's forms on LB + LT or RB + RT. FreeControl leaves the bumpers to the player,
+flyout of the class's forms on LB + LT or RB + RT. Gamepad Unlocked leaves the bumpers to the player,
 so it offers the same thing in its own terms: a button whose **job** is a stance.
 
 - The game has commands for it, the ones its own stance bar is bound through: "change to the
@@ -184,7 +184,7 @@ Considered and left out for now:
   command for it; it would need a secure button that works out the next stance itself. The
   direct buttons cover the need with code the game already runs.
 - **A flyout or wheel of the forms**, as in the Gamepad UI. It needs a way to pick from it with
-  the controller, which FreeControl does not have (see "Spell flyouts" under Known limits).
+  the controller, which Gamepad Unlocked does not have (see "Spell flyouts" under Known limits).
 
 The buttons' jobs are shared by every character on the account, so a stance button set up on a
 Druid is "the first stance" on a Warrior too, and does nothing on a Mage, where its tooltip says
@@ -225,7 +225,7 @@ What neither can say:
 - Which stance bar each form of each class brings up in Forever, and whether Cat form with Prowl
   has one of its own. The code follows the game's answer, 1 to 5.
 - Whether the regular action bar's stance slots are where they have always been (73 to 132), and
-  the controller's stance bars where the plan expects them. `/fc status`, typed in a stance,
+  the controller's stance bars where the plan expects them. `/gpu status`, typed in a stance,
   compares both with what the game reports and says so in red if they differ. It also lists the
   stances the game reports and whether the bar followed the one that is up.
 
@@ -241,10 +241,10 @@ What neither can say:
 Version 1.3.0, against the first plan:
 
 - The setting's two new choices are called "Left and right sets" and "Left, right and D-pad"
-  (`ltrt` and `all` for `/fc stance`), to fit the button.
+  (`ltrt` and `all` for `/gpu stance`), to fit the button.
 - The game has five stance bars, not four, so the regular action bar's stance slots run from 73
   to 132, twelve for each.
-- `/fc status` checks both kinds of stance slot against what the game reports for the stance you
+- `/gpu status` checks both kinds of stance slot against what the game reports for the stance you
   are in.
 
 Version 1.5.0:

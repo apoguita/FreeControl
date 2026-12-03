@@ -495,7 +495,7 @@ def hero(w=W, h=H, k=2.0, title_y=128, title_size=150, tagline_size=46, bar_y=47
     canvas.alpha_composite(Image.fromarray(foot.astype(np.uint8), "RGBA"))
 
     painter(k).bar(canvas, w / 2, bar_y, 2, "xbox", CONTENT, STATES, COUNTS)
-    title_text(canvas, (w / 2, title_y), "FreeControl", title_size * 1.22)
+    title_text(canvas, (w / 2, title_y), "Gamepad Unlocked", title_size * 1.22)
     shadow_text(canvas, (w / 2, title_y + title_size * 0.76), TAGLINE, tagline_size, (238, 240, 248, 255), "SemiBold", spread=7)
     if chips:
         pills(canvas, w / 2, h - 96, chips, 28, 58, (8, 10, 20, 150), (255, 255, 255, 76))
@@ -521,7 +521,7 @@ def social():
 def slide(parts, sub, glows=(), spell_icons=True):
     canvas = backdrop(W, H, glows)
     canvas.alpha_composite(logo().resize((56, 56), Image.LANCZOS), (72, 50))
-    text(canvas, (142, 79), "FreeControl", 30, WHITE, "Bold", "lm")
+    text(canvas, (142, 79), "Gamepad Unlocked", 30, WHITE, "Bold", "lm")
     headline(canvas, W / 2, 196, parts, 84)
     text(canvas, (W / 2, 278), sub, 32, SOFT, "Medium")
     text(canvas, (W / 2, H - 34), note(spell_icons=spell_icons), 20, DIM, "Medium")
@@ -744,11 +744,11 @@ def tick(size=48):
 
 def normal_mode():
     canvas = slide([("Your game stays ", WHITE), ("in normal mode.", GOLD)],
-                   "FreeControl adds one bar. Gamepad UI mode stays off, and everything else stays the way you set it up.")
+                   "Gamepad Unlocked adds one bar. Gamepad UI mode stays off, and everything else stays the way you set it up.")
     rows = [("Targeting stays yours", "Bind bumpers and stick clicks in the usual Key Bindings."),
             ("The menus you know", "The regular windows, with a mouse pointer on your stick for the clicks."),
             ("Your layout and addons", "Nothing is moved, hidden or replaced."),
-            ("Your action bars", "Untouched. FreeControl uses the controller bars' own slots."),
+            ("Your action bars", "Untouched. Gamepad Unlocked uses the controller bars' own slots."),
             ("Your settings", "The few it changes are put back when you log out.")]
     for i, (title, sub) in enumerate(rows):
         y = 404 + i * 112
@@ -794,7 +794,7 @@ def normal_mode():
     cx, cy = sx + sw / 2, sy + 262
     painter(0.58).bar(canvas, cx, cy, 2, "xbox", CONTENT, STATES)
     box(canvas, (cx - 244, cy - 76, cx + 244, cy + 74), 16, (0, 0, 0, 0), GOLD, 3)
-    text(canvas, (cx, cy - 100), "FreeControl: the one thing added", 22, GOLD, "Bold")
+    text(canvas, (cx, cy - 100), "Gamepad Unlocked: the one thing added", 22, GOLD, "Bold")
     text(canvas, (sx + sw / 2, sy + sh + 44), "Everything in grey is the game's normal interface, as you have it.", 24, DIM, "Medium")
     return canvas
 
@@ -849,7 +849,7 @@ def controls():
     content = {0: [None, None, None, None, ("role", "Interact"), ("role", "Cursor"), ("role", "Cancel"), ("role", "Jump")]}
     bars.bar(canvas, ox, oy, 2, "xbox", content)
 
-    text(canvas, (W / 2, 84), "FreeControl", 66, WHITE, "Black")
+    text(canvas, (W / 2, 84), "Gamepad Unlocked", 66, WHITE, "Black")
     text(canvas, (W / 2, 146), "A controller cross hotbar for the normal interface", 32, SOFT, "Medium")
 
     def callout(title, sub, x, y, colour=WHITE):

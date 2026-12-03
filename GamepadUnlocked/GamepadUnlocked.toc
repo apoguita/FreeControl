@@ -1,0 +1,47 @@
+## Interface: 16001
+## Title: Gamepad Unlocked
+## Notes: Controller cross hotbar (LT / RT / LT+RT) for the normal interface. Does not use Gamepad UI mode.
+## Version: 1.8.0
+## Author: apoguita
+## X-License: MIT
+## X-Website: https://github.com/apoguita/GamepadUnlocked
+## X-Forked-From: FreeControl by Sky Truax, https://github.com/skytruax/FreeControl
+## IconTexture: Interface\AddOns\GamepadUnlocked\Art\Logo
+## SavedVariables: GamepadUnlockedDB, GamepadUnlockedChatDB, GamepadUnlockedKeysDB
+## OptionalDeps: FreeControl
+## SavedVariablesPerCharacter: GamepadUnlockedCharacterDB
+
+Core.lua
+Layout.lua
+CVars.lua
+Buttons.lua
+Trace.lua
+Bars.lua
+Bindings.lua
+Wheel.lua
+Mouse.lua
+Ranks.lua
+Specs.lua
+Minimap.lua
+Chat/Core.lua
+Chat/Locale.lua
+Chat/Dict_frFR.lua
+Chat/Dict_frFR_next.lua
+Chat/Dict_enUS.lua
+Chat/Dict_deDE.lua
+Chat/Dict_esES.lua
+Chat/Dict_itIT.lua
+Chat/Dict_WoW.lua
+Chat/Predict.lua
+Chat/Glyphs.lua
+Chat/Kit.lua
+Chat/Message.lua
+Chat/UI.lua
+Chat/Keyboard.lua
+Chat/Input.lua
+Chat/Phrases.lua
+Chat/Chat.lua
+Menus.lua
+Options.lua
+Console.lua
+ConsolePages.lua

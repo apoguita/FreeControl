@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs FreeControl's Lua tests without the game.
+"""Runs Gamepad Unlocked's Lua tests without the game.
 
     pip install lupa          # Lua 5.1 embedded in Python
     python3 tools/tests/run.py [name-filter] [--globals]

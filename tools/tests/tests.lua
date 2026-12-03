@@ -1,4 +1,4 @@
--- Scenarios for FreeControl, run against tools/tests/wowmock.lua. Each test gets a fresh Lua state.
+-- Scenarios for Gamepad Unlocked, run against tools/tests/wowmock.lua. Each test gets a fresh Lua state.
 local M = Mock
 local ns
 
@@ -28,27 +28,27 @@ TRACKED = setmetatable({}, {
 
 -- Loads the addon the way the client does: every file in the .toc, in order, sharing one table.
 -- Most scenarios were written when the addon picked what changes with the stance by itself (the
--- "auto" choice) and when a button's job was on every page. They still check those: /fc stance
+-- "auto" choice) and when a button's job was on every page. They still check those: /gpu stance
 -- takes the older choices, and a job in db.roles or db.layerRoles is one for every page. They start from there. A test of what a player gets out of the box, or of an older
 -- saved setup being brought along, sets this to false before it loads the addon.
 local startOnAutomatic = true
 
 local function Load(saved, character)
-	FreeControlDB = saved
-	FreeControlCharacterDB = character
+	GamepadUnlockedDB = saved
+	GamepadUnlockedCharacterDB = character
 	ns = {}
-	for line in ReadFile("FreeControl/FreeControl.toc"):gmatch("[^\r\n]+") do
+	for line in ReadFile("GamepadUnlocked/GamepadUnlocked.toc"):gmatch("[^\r\n]+") do
 		if line ~= "" and not line:match("^#") then
-			local chunk = assert(loadstring(ReadFile("FreeControl/" .. line), "@FreeControl/" .. line))
+			local chunk = assert(loadstring(ReadFile("GamepadUnlocked/" .. line), "@GamepadUnlocked/" .. line))
 			setfenv(chunk, TRACKED)
-			chunk("FreeControl", ns)
+			chunk("GamepadUnlocked", ns)
 			if line == "Core.lua" and startOnAutomatic then
 				ns.DEFAULTS.stanceSet, ns.DEFAULTS.stancePicked = "auto", true
 				ns.DEFAULTS.jobsPaged = true
 			end
 		end
 	end
-	M.Fire("ADDON_LOADED", "FreeControl")
+	M.Fire("ADDON_LOADED", "GamepadUnlocked")
 	M.Fire("PLAYER_LOGIN")
 	M.Fire("PLAYER_ENTERING_WORLD")
 	return ns
@@ -73,8 +73,8 @@ local function Printed(pattern)
 end
 
 local function OtherCharacter(saved)
-	FreeControlCharacterDB = saved
-	M.Fire("ADDON_LOADED", "FreeControl")
+	GamepadUnlockedCharacterDB = saved
+	M.Fire("ADDON_LOADED", "GamepadUnlocked")
 	M.Fire("PLAYER_LOGIN")
 end
 
@@ -108,9 +108,9 @@ end
 test("each character inherits an independent copy of the legacy settings", function()
 	local legacy = { keys = { "PADSOCIAL" }, mouseStep = 2, page = 3 }
 	Load(legacy)
-	local first = FreeControlCharacterDB
-	SlashCmdList.FREECONTROL("key 1 PADPADDLE1")
-	SlashCmdList.FREECONTROL("page 2")
+	local first = GamepadUnlockedCharacterDB
+	SlashCmdList.GAMEPADUNLOCKED("key 1 PADPADDLE1")
+	SlashCmdList.GAMEPADUNLOCKED("page 2")
 	eq(legacy.keys[1], "PADSOCIAL", "account key is preserved")
 	eq(legacy.page, 3, "account page is preserved")
 	eq(legacy.keys[2], nil, "defaults are filled in on the character only")
@@ -118,7 +118,7 @@ test("each character inherits an independent copy of the legacy settings", funct
 	OtherCharacter(nil)
 	eq(ns.db.keys[1], "PADSOCIAL", "the second character gets the old binding")
 	eq(ns.GetBarProfile().page, 3, "the second character gets the old page")
-	SlashCmdList.FREECONTROL("key 1 PADPADDLE2")
+	SlashCmdList.GAMEPADUNLOCKED("key 1 PADPADDLE2")
 
 	OtherCharacter(first)
 	eq(ns.db.keys[1], "PADPADDLE1", "the first character gets their own binding back")
@@ -195,19 +195,14 @@ test("each talent group has a layout of its own: its slots and its jobs come bac
 	M.Advance(0.6)
 	eq(Spell(lt), 9003, "and is done when the fight ends")
 
-	SlashCmdList.FREECONTROL("specs off")
+	SlashCmdList.GAMEPADUNLOCKED("specs off")
 	Switch(1)
-	eq(Spell(lt), 9003, "/fc specs off: the bar stays as it is on a switch")
+	eq(Spell(lt), 9003, "/gpu specs off: the bar stays as it is on a switch")
 end)
 
--- The state drivers that follow the stance or form: every one but the driver that follows the
--- fight for Interact (Bindings.FIGHT_CONDITION), which runs whenever FreeControl is active.
+-- The state drivers that follow the stance or form: the only ones Gamepad Unlocked registers.
 local function StanceDrivers()
-	local found = {}
-	for _, driver in ipairs(M.drivers) do
-		if driver.attribute ~= "state-fc-fight" then found[#found + 1] = driver end
-	end
-	return found
+	return M.drivers
 end
 
 test("Forever talent groups select independent bar settings and share character bindings", function()
@@ -215,7 +210,7 @@ test("Forever talent groups select independent bar settings and share character 
 	C_SpecializationInfo = { GetActiveSpecGroup = function() return group end }
 	C_EventUtils = { IsEventValid = function(event) return event == "ACTIVE_TALENT_GROUP_CHANGED" end }
 	Load({ page = 3, stanceSet = "lt" })
-	local slash = SlashCmdList.FREECONTROL
+	local slash = SlashCmdList.GAMEPADUNLOCKED
 	eq(ns.GetBarProfile().page, 3, "primary group inherits the legacy page")
 	slash("page 2")
 	slash("stance rt")
@@ -241,23 +236,23 @@ test("Forever talent groups select independent bar settings and share character 
 	eq(ns.Layout.GetSlotSource(), "gamepad", "protected bar configuration is restored")
 
 	group = 2
-	OtherCharacter(FreeControlCharacterDB)
+	OtherCharacter(GamepadUnlockedCharacterDB)
 	eq(ns.GetBarProfile().slotSource, "bars", "secondary group is restored after reloading")
 end)
 
 test("loads, builds 32 slots and shows the bar", function()
 	Load()
 	truthy(ns.IsBuilt(), "built")
-	truthy(M.frames.FreeControlBar:IsShown(), "bar shown")
+	truthy(M.frames.GamepadUnlockedBar:IsShown(), "bar shown")
 	for set = 0, 3 do
 		for index = 1, 8 do
-			truthy(M.frames[("FreeControlButton%d_%d"):format(set, index)], "visible button")
-			truthy(M.frames[("FreeControlKey%d_%d"):format(set, index)], "key button")
+			truthy(M.frames[("GamepadUnlockedButton%d_%d"):format(set, index)], "visible button")
+			truthy(M.frames[("GamepadUnlockedKey%d_%d"):format(set, index)], "key button")
 		end
 	end
 	eq(ns.Buttons:IsSecureClickMissing(), false, "secure click check")
-	eq(M.frames.FreeControlButton1_1:GetScript("OnClick"), SecureActionButton_OnClick, "visible OnClick is the secure one")
-	eq(M.frames.FreeControlKey1_1:GetScript("OnClick"), SecureActionButton_OnClick, "key OnClick is the secure one")
+	eq(M.frames.GamepadUnlockedButton1_1:GetScript("OnClick"), SecureActionButton_OnClick, "visible OnClick is the secure one")
+	eq(M.frames.GamepadUnlockedKey1_1:GetScript("OnClick"), SecureActionButton_OnClick, "key OnClick is the secure one")
 	eq(M.category ~= nil, true, "settings page registered")
 end)
 
@@ -271,50 +266,44 @@ end)
 
 test("default bindings: D-pad slots, Interact / mouse cursor / Cancel / Jump", function()
 	Load()
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "left trigger")
-	eq(Binding("PADRTRIGGER"), "click:FreeControlTrigger2", "right trigger")
-	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "d-pad left")
-	eq(Binding("PADDUP"), "click:FreeControlKey0_2", "d-pad up")
-	eq(Binding("PADDRIGHT"), "click:FreeControlKey0_3", "d-pad right")
-	eq(Binding("PADDDOWN"), "click:FreeControlKey0_4", "d-pad down")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "left trigger")
+	eq(Binding("PADRTRIGGER"), "click:GamepadUnlockedTrigger2", "right trigger")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedKey0_1", "d-pad left")
+	eq(Binding("PADDUP"), "click:GamepadUnlockedKey0_2", "d-pad up")
+	eq(Binding("PADDRIGHT"), "click:GamepadUnlockedKey0_3", "d-pad right")
+	eq(Binding("PADDDOWN"), "click:GamepadUnlockedKey0_4", "d-pad down")
 	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "X = interact")
-	eq(Binding("PAD4"), "click:FreeControlMouse", "Y = mouse cursor on / off, through the secure mouse button")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "Y = mouse cursor on / off, through the secure mouse button")
 	eq(Binding("PAD2"), "cmd:TOGGLEGAMEMENU", "B = cancel")
 	eq(Binding("PAD1"), "cmd:JUMP", "A = jump")
 end)
 
-test("in a fight with a living enemy targeted, Interact attacks it and leaves corpses alone", function()
+test("while auto attack swings, Interact stays on the enemy; once it stops, Interact loots again", function()
 	Load()
-	M.targetHarm = true
-	M.RunDrivers()
-	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "out of combat an enemy targeted changes nothing")
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "X = Interact")
+	eq(M.cvars.SoftTargetWithLocked, "1", "the game's own: a corpse nearby wins over the target")
 	M.EnterCombat()
-	M.RunDrivers()
-	eq(Binding("PAD3"), "click:FreeControlAttack", "in the fight X attacks the target")
-	eq(M.frames.FreeControlAttack:GetAttribute("macrotext"), "/startattack", "which is all the button does")
-	eq(Binding("PAD1"), "cmd:JUMP", "the other commands are as they were")
-	M.targetDead = true
-	M.RunDrivers()
-	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "the target died: X loots and skins again, still in the fight")
-	M.targetDead = false
-	M.RunDrivers()
-	eq(Binding("PAD3"), "click:FreeControlAttack", "another living enemy")
-	M.targetHarm = false
-	M.RunDrivers()
-	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "no enemy targeted: Interact")
-	M.targetHarm = true
-	M.RunDrivers()
+	M.Fire("PLAYER_ENTER_COMBAT")
+	eq(M.cvars.SoftTargetWithLocked, "0", "swinging, in the fight: Interact stays on the enemy")
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "and X is still the game's Interact, never anything else")
+	M.Fire("PLAYER_LEAVE_COMBAT")
+	eq(M.cvars.SoftTargetWithLocked, "1", "the enemy died, still in the fight: the corpse can be looted, whoever is targeted next")
+	M.Fire("PLAYER_ENTER_COMBAT")
 	M.LeaveCombat()
-	M.RunDrivers()
-	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "the fight is over")
-	M.targetHarm, M.targetDead = false, false
+	eq(M.cvars.SoftTargetWithLocked, "0", "the fight's end alone changes nothing while the swing goes on")
+	M.Fire("PLAYER_LEAVE_COMBAT")
+	eq(M.cvars.SoftTargetWithLocked, "1", "the swing stopped")
+	SlashCmdList.GAMEPADUNLOCKED("off")
+	M.Fire("PLAYER_ENTER_COMBAT")
+	eq(M.cvars.SoftTargetWithLocked, "1", "Gamepad Unlocked switched off: left alone")
+	M.Fire("PLAYER_LEAVE_COMBAT")
 end)
 
 test("a key casts once, on press; the button looks held meanwhile and springs back, in combat too", function()
 	Load()
 	M.actions[182] = { texture = "icon" }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
-	local fc = M.frames.FreeControlButton0_2.fc
+	local fc = M.frames.GamepadUnlockedButton0_2.fc
 	eq(fc.pressShade:GetAlpha(), 0, "not held to begin with")
 	eq(fc.icon.calls.SetTexCoord[1], 0.07, "a square icon is cropped at rest")
 	M.EnterCombat()
@@ -345,7 +334,7 @@ end)
 
 test("in combat the game seals a cooldown's numbers, and the sweep of what was just used still shows at once", function()
 	Load()
-	local cooldown = M.frames.FreeControlButton0_2.fc.cooldown
+	local cooldown = M.frames.GamepadUnlockedButton0_2.fc.cooldown
 	M.actions[182] = { texture = "kick", spell = 1766, cooldownOnUse = 10 }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
 	eq(cooldown.__cooldown, nil, "no cooldown yet")
@@ -362,7 +351,7 @@ end)
 test("a cooldown shows the same way on a client that seals nothing", function()
 	M.secretRestrictions = false
 	Load()
-	local cooldown = M.frames.FreeControlButton0_2.fc.cooldown
+	local cooldown = M.frames.GamepadUnlockedButton0_2.fc.cooldown
 	M.actions[182] = { texture = "kick", cooldownOnUse = 10 }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
 	M.EnterCombat()
@@ -375,7 +364,7 @@ for _, event in ipairs({ "SPELL_UPDATE_COOLDOWN", "ACTIONBAR_UPDATE_COOLDOWN" })
 	test("a cooldown shows when " .. event .. " is the only event the game raises for it", function()
 		M.cooldownEvents = { event }
 		Load()
-		local cooldown = M.frames.FreeControlButton0_2.fc.cooldown
+		local cooldown = M.frames.GamepadUnlockedButton0_2.fc.cooldown
 		M.actions[182] = { texture = "gouge", cooldownOnUse = 10 }
 		M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
 		M.EnterCombat()
@@ -387,7 +376,7 @@ end
 
 test("an item's cooldown is picked up from the bag event", function()
 	Load()
-	local cooldown = M.frames.FreeControlButton0_2.fc.cooldown
+	local cooldown = M.frames.GamepadUnlockedButton0_2.fc.cooldown
 	M.actions[182] = { texture = "potion" }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
 	M.EnterCombat()
@@ -399,7 +388,7 @@ end)
 
 test("a cooldown that is reset early comes off the button with the next event, in combat too", function()
 	Load()
-	local cooldown = M.frames.FreeControlButton0_2.fc.cooldown
+	local cooldown = M.frames.GamepadUnlockedButton0_2.fc.cooldown
 	M.actions[182] = { texture = "gouge", cooldownOnUse = 10 }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
 	M.EnterCombat()
@@ -433,7 +422,7 @@ test("a charge count is passed on while it is sealed, never read", function()
 	Load()
 	M.actions[182] = { texture = "bandage", count = "5" }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
-	local count = M.frames.FreeControlButton0_2.fc.count
+	local count = M.frames.GamepadUnlockedButton0_2.fc.count
 	eq(count:GetText(), "5", "plain out of combat")
 	M.EnterCombat()
 	M.actions[182].count = "4"
@@ -448,7 +437,7 @@ test("a button that cannot be drawn is reported, not hidden, and the buttons aft
 	M.actions[182] = { texture = "kick" }
 	M.actions[183] = { texture = "gouge" }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 0)
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Errors since login: none"), "status says so while there are none")
 	local read = C_ActionBar.GetActionCooldown
 	C_ActionBar.GetActionCooldown = function(slot)
@@ -460,15 +449,15 @@ test("a button that cannot be drawn is reported, not hidden, and the buttons aft
 	M.Fire("SPELL_UPDATE_COOLDOWN", 183)
 	M.Fire("SPELL_UPDATE_COOLDOWN", 183)
 	C_ActionBar.GetActionCooldown = read
-	eq(M.frames.FreeControlButton0_3.fc.cooldown.__cooldown[2], 10, "the button after the failing one")
+	eq(M.frames.GamepadUnlockedButton0_3.fc.cooldown.__cooldown[2], 10, "the button after the failing one")
 	eq(#M.luaErrors, 2, "every error reached the game's error handler")
 	truthy(M.luaErrors[1]:find("changed its mind"), "with its text")
 	local said = 0
 	for _, line in ipairs(M.printed) do
-		if line:find("Something went wrong inside FreeControl") then said = said + 1 end
+		if line:find("Something went wrong inside Gamepad Unlocked") then said = said + 1 end
 	end
 	eq(said, 1, "said in chat, once")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("2 time%(s%): .*changed its mind"), "status lists it with how often it happened")
 end)
 
@@ -483,11 +472,11 @@ test("an error in one event handler does not stop the other handlers of that eve
 	truthy(M.luaErrors[1]:find("first handler fails"), "and the error was reported")
 end)
 
-test("/fc trace records what the game says about a used ability, and never touches a sealed value", function()
+test("/gpu trace records what the game says about a used ability, and never touches a sealed value", function()
 	Load()
 	M.actions[182] = { texture = "kick", spell = 1766, cooldownOnUse = 10 }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
-	SlashCmdList.FREECONTROL("trace")
+	SlashCmdList.GAMEPADUNLOCKED("trace")
 	truthy(Printed("Recording for 20 seconds"), "says that it started")
 	M.EnterCombat()
 	M.Advance(0.5)
@@ -500,14 +489,14 @@ test("/fc trace records what the game says about a used ability, and never touch
 	M.Fire("BAG_UPDATE_COOLDOWN")
 	M.Fire("SPELL_UPDATE_COOLDOWN", M.Seal(1766)) -- an event may carry a sealed value too
 	M.LeaveCombat()
-	SlashCmdList.FREECONTROL("trace")
-	local window = M.frames.FreeControlTrace
+	SlashCmdList.GAMEPADUNLOCKED("trace")
+	local window = M.frames.GamepadUnlockedTrace
 	truthy(window and window:IsShown(), "the box is up")
 	local text = window.edit:GetText()
 	local function Has(pattern, what)
 		truthy(text:find(pattern), what .. " in:\n" .. text)
 	end
-	Has("FreeControl test, game interface 16001, out of combat", "the header")
+	Has("Gamepad Unlocked test, game interface 16001, out of combat", "the header")
 	Has("seals combat values from addons: yes, but cooldowns are not sealed right now", "what the client says about sealing")
 	Has("PLAYER_REGEN_DISABLED", "combat starting")
 	Has("SPELL_UPDATE_COOLDOWN 1766", "the cooldown event and its spell")
@@ -523,14 +512,14 @@ test("/fc trace records what the game says about a used ability, and never touch
 	eq(#M.events.UNIT_SPELLCAST_SUCCEEDED, 0, "and no longer listening")
 end)
 
-test("/fc trace stops by itself, and does nothing at all while it is off", function()
+test("/gpu trace stops by itself, and does nothing at all while it is off", function()
 	Load()
 	M.actions[182] = { texture = "kick", cooldownOnUse = 10 }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
 	M.Tap("PADDUP")
-	eq(M.frames.FreeControlTrace, nil, "no box before it is ever used")
+	eq(M.frames.GamepadUnlockedTrace, nil, "no box before it is ever used")
 	eq(M.events.UNIT_SPELLCAST_SENT, nil, "not listening while off")
-	SlashCmdList.FREECONTROL("trace")
+	SlashCmdList.GAMEPADUNLOCKED("trace")
 	eq(ns.Trace.active, true, "recording")
 	M.Tap("PADDUP")
 	M.Advance(10)
@@ -538,20 +527,20 @@ test("/fc trace stops by itself, and does nothing at all while it is off", funct
 	M.Advance(11)
 	eq(ns.Trace.active, false, "stopped after twenty")
 	truthy(Printed("Trace ready"), "and said so")
-	truthy(M.frames.FreeControlTrace.edit:GetText():find("USED"), "with what it saw")
+	truthy(M.frames.GamepadUnlockedTrace.edit:GetText():find("USED"), "with what it saw")
 end)
 
 test("cooldown numbers are on by default, skip the global cooldown, and can be switched off", function()
 	Load()
 	M.actions[182] = { texture = "icon" }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
-	local cooldown = M.frames.FreeControlButton0_2.fc.cooldown
+	local cooldown = M.frames.GamepadUnlockedButton0_2.fc.cooldown
 	eq(cooldown.__calls.SetHideCountdownNumbers[1], false, "numbers shown")
 	truthy(cooldown.__calls.SetMinimumCountdownDuration[1] > 1500, "not for a 1.5 second global cooldown")
-	SlashCmdList.FREECONTROL("numbers off")
+	SlashCmdList.GAMEPADUNLOCKED("numbers off")
 	eq(ns.db.cooldownNumbers, false, "saved")
 	eq(cooldown.__calls.SetHideCountdownNumbers[1], true, "numbers hidden")
-	SlashCmdList.FREECONTROL("numbers on")
+	SlashCmdList.GAMEPADUNLOCKED("numbers on")
 	eq(cooldown.__calls.SetHideCountdownNumbers[1], false, "and back")
 end)
 
@@ -559,7 +548,7 @@ test("a held button does not stay looking pressed when its key moves to another 
 	Load()
 	M.actions[182] = { texture = "icon" }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
-	local fc = M.frames.FreeControlButton0_2.fc
+	local fc = M.frames.GamepadUnlockedButton0_2.fc
 	M.KeyDown("PADDUP")
 	eq(fc.pressShade:GetAlpha(), 1, "held")
 	M.KeyDown("PADLTRIGGER") -- the D-pad now belongs to the left set
@@ -583,7 +572,7 @@ test("command buttons look held while their key is down, but only with no trigge
 	M.KeyDown("PAD1") -- A now belongs to the right set
 	M.Advance(0.016)
 	eq(jump.pressShade:GetAlpha(), 0, "the Jump button is not what was pressed")
-	eq(M.frames.FreeControlButton2_8.fc.pressShade:GetAlpha(), 1, "the right set's button is")
+	eq(M.frames.GamepadUnlockedButton2_8.fc.pressShade:GetAlpha(), 1, "the right set's button is")
 	M.KeyUp("PAD1")
 	M.KeyUp("PADRTRIGGER")
 end)
@@ -600,7 +589,7 @@ test("the ring around an equipped item has the colour of the item's rarity", fun
 	M.itemQuality[900] = 3 -- a rare item
 	M.actions[182] = { texture = "icon", equipped = true, item = 900 }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
-	local ring = M.frames.FreeControlButton0_2.fc.equipped
+	local ring = M.frames.GamepadUnlockedButton0_2.fc.equipped
 	eq(ring:GetAlpha(), 1, "ring shown")
 	eq(Colour(ring), BLUE, "blue for a rare item, where 1.2.0 drew every ring green")
 	M.itemQuality[900] = 4
@@ -619,7 +608,7 @@ test("an item the game has not loaded yet is ringed green until it has", functio
 	M.actions[182] = { texture = "icon", equipped = true, item = 901 }
 	M.actions[183] = { texture = "icon", equipped = true, item = 902 }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 0)
-	local ring, other = M.frames.FreeControlButton0_2.fc.equipped, M.frames.FreeControlButton0_3.fc.equipped
+	local ring, other = M.frames.GamepadUnlockedButton0_2.fc.equipped, M.frames.GamepadUnlockedButton0_3.fc.equipped
 	eq(ring:GetAlpha(), 1, "ring shown")
 	eq(Colour(ring), GREEN, "the green of the regular action bars meanwhile")
 	M.itemQuality[901], M.itemQuality[902] = 3, 4
@@ -638,7 +627,7 @@ test("an equipped item used through a macro keeps the green ring", function()
 	M.itemQuality[7] = 4 -- an item that happens to have the macro's number
 	M.actions[182] = { texture = "icon", equipped = true, macro = 7 }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
-	local ring = M.frames.FreeControlButton0_2.fc.equipped
+	local ring = M.frames.GamepadUnlockedButton0_2.fc.equipped
 	eq(ring:GetAlpha(), 1, "ring shown")
 	eq(Colour(ring), GREEN, "green: a macro's number is not an item")
 end)
@@ -650,7 +639,7 @@ test("on a client that seals what is in a slot, the ring stays green and nothing
 	M.actions[182] = { texture = "icon", equipped = true, item = 900, current = true }
 	M.EnterCombat()
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
-	local button = M.frames.FreeControlButton0_2
+	local button = M.frames.GamepadUnlockedButton0_2
 	eq(button.fc.equipped:GetAlpha(), 1, "ring shown")
 	eq(Colour(button.fc.equipped), GREEN, "green, without reading the sealed item")
 	eq(button:GetChecked(), true, "and the rest of the button was still drawn")
@@ -665,9 +654,9 @@ test("triggers switch sets in combat without a protected-call error", function()
 	M.EnterCombat()
 	M.KeyDown("PADLTRIGGER")
 	eq(ns.Bindings:GetActiveSet(), 1, "left set held")
-	eq(Binding("PADDUP"), "click:FreeControlKey1_2", "d-pad up now on the left set")
-	eq(Binding("PAD1"), "click:FreeControlKey1_8", "A now on the left set")
-	eq(Binding("PAD4"), "click:FreeControlKey1_6", "Y now on the left set")
+	eq(Binding("PADDUP"), "click:GamepadUnlockedKey1_2", "d-pad up now on the left set")
+	eq(Binding("PAD1"), "click:GamepadUnlockedKey1_8", "A now on the left set")
+	eq(Binding("PAD4"), "click:GamepadUnlockedKey1_6", "Y now on the left set")
 	M.Tap("PAD1")
 	eq(Used(), "192", "LT + A")
 
@@ -686,7 +675,7 @@ test("triggers switch sets in combat without a protected-call error", function()
 	M.Tap("PADPADDLE1")
 	eq(ns.Bindings:GetActiveSet(), 0, "configured release restores main")
 	eq(Binding("PAD1"), "cmd:JUMP", "A is jump again")
-	eq(Binding("PAD4"), "click:FreeControlMouse", "Y is the mouse button again")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "Y is the mouse button again")
 	M.Tap("PAD1")
 	eq(M.commands[1][1] .. "/" .. M.commands[1][2], "JUMP/down", "jump pressed")
 	eq(M.commands[2][1] .. "/" .. M.commands[2][2], "JUMP/up", "jump released")
@@ -713,7 +702,7 @@ test("all three trigger layers latch and a configured release restores main", fu
 		M.KeyUp(right)
 		M.KeyUp(left)
 		eq(ns.Bindings:GetActiveSet(), 3, "both stay selected after release")
-		eq(Binding("PAD3"), "click:FreeControlKey3_5", "combined layer remains bound")
+		eq(Binding("PAD3"), "click:GamepadUnlockedKey3_5", "combined layer remains bound")
 		M.KeyDown(right)
 		M.KeyDown(left)
 		M.KeyUp(left)
@@ -736,15 +725,15 @@ test("the held set grows and the others fade, in combat too", function()
 	ns.Options.Bind("PADPADDLE1", ns.Bindings.RELEASE_COMMAND)
 	M.EnterCombat()
 	M.KeyDown("PADRTRIGGER")
-	eq(M.frames.FreeControlSet2:GetScale(), 1.2, "held set scale")
-	eq(M.frames.FreeControlSet2:GetAlpha(), 1, "held set alpha")
-	eq(M.frames.FreeControlSet0:GetScale(), 1, "other set scale")
-	eq(M.frames.FreeControlSet0:GetAlpha(), 0.8, "other set alpha")
+	eq(M.frames.GamepadUnlockedSet2:GetScale(), 1.2, "held set scale")
+	eq(M.frames.GamepadUnlockedSet2:GetAlpha(), 1, "held set alpha")
+	eq(M.frames.GamepadUnlockedSet0:GetScale(), 1, "other set scale")
+	eq(M.frames.GamepadUnlockedSet0:GetAlpha(), 0.8, "other set alpha")
 	truthy(ns.Bars.deco[2].shade:IsShown(), "faint shade behind the held set")
 	eq(ns.Bars.deco[0].shade:IsShown(), false, "none elsewhere")
 	M.KeyUp("PADRTRIGGER")
 	M.Tap("PADPADDLE1")
-	eq(M.frames.FreeControlSet0:GetScale(), 1.2, "no-trigger set grows back")
+	eq(M.frames.GamepadUnlockedSet0:GetScale(), 1.2, "no-trigger set grows back")
 	M.LeaveCombat()
 end)
 
@@ -755,7 +744,7 @@ test("a key released after its trigger still ends on the button it started on", 
 	M.KeyUp("PADLTRIGGER")
 	M.KeyUp("PAD1")
 	eq(Used(), "192", "one cast")
-	eq(M.frames.FreeControlButton1_8:GetButtonState(), "NORMAL", "not left looking pushed")
+	eq(M.frames.GamepadUnlockedButton1_8:GetButtonState(), "NORMAL", "not left looking pushed")
 	eq(#M.commands, 0, "no stray jump")
 end)
 
@@ -763,7 +752,7 @@ test("the mouse acts on release, so a drag can pick the action up first", functi
 	Load()
 	M.actions[185] = { texture = "icon" }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 185)
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	eq(M.Click(button, "LeftButton", true), false, "press is not delivered")
 	eq(M.Click(button, "LeftButton", false), true, "release is")
 	eq(Used(), "185", "cast once, on release")
@@ -773,14 +762,14 @@ test("drag and drop follows the action bar lock and never runs in combat", funct
 	Load()
 	M.actions[185] = { texture = "icon" }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 185)
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	button:GetScript("OnDragStart")(button)
 	eq(#M.picked, 0, "locked bars need the modifier")
 	M.pickupModifier = true
 	button:GetScript("OnDragStart")(button)
 	eq(M.picked[1], 185, "picked up with the modifier")
 
-	local target = M.frames.FreeControlButton2_3
+	local target = M.frames.GamepadUnlockedButton2_3
 	target:GetScript("OnReceiveDrag")(target)
 	eq(M.placed[1], 195, "dropped on another slot")
 
@@ -796,7 +785,7 @@ end)
 
 test("buttons draw what is in their slot and follow changes", function()
 	Load()
-	local button = M.frames.FreeControlButton2_5
+	local button = M.frames.GamepadUnlockedButton2_5
 	eq(button.fc.icon:GetAlpha(), 0, "empty: no icon")
 	eq(button.fc.glyph:GetAlpha(), 0.5, "empty: glyph")
 
@@ -827,7 +816,7 @@ test("the face badge shows only on the held set", function()
 	ns.Options.Bind("PADPADDLE1", ns.Bindings.RELEASE_COMMAND)
 	M.actions[197] = { texture = "icon" }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 197)
-	local badge = M.frames.FreeControlButton2_5.fc.badge
+	local badge = M.frames.GamepadUnlockedButton2_5.fc.badge
 	eq(badge:IsShown(), false, "not held")
 	M.KeyDown("PADRTRIGGER")
 	eq(badge:IsShown(), true, "held")
@@ -841,8 +830,8 @@ test("a no-trigger button can be turned into an action slot", function()
 	ns.db.roles[5] = "action"
 	ns.RequestRefresh()
 	eq(Slots(0), "181 182 183 184 13 - - -", "it has a slot of its own, outside the controller's")
-	eq(Binding("PAD3"), "click:FreeControlKey0_5", "X now presses that slot")
-	truthy(M.frames.FreeControlButton0_5:IsShown(), "action button shown")
+	eq(Binding("PAD3"), "click:GamepadUnlockedKey0_5", "X now presses that slot")
+	truthy(M.frames.GamepadUnlockedButton0_5:IsShown(), "action button shown")
 	eq(ns.Buttons.role[5]:IsShown(), false, "stand-in hidden")
 	M.Tap("PAD3")
 	eq(Used(), "13", "casts")
@@ -870,7 +859,7 @@ test("all eight main slots follow the form independently of the bonus bar or tri
 	M.EnterCombat()
 	for index, key in ipairs(ns.db.keys) do
 		M.used = {}
-		eq(Binding(key), "click:FreeControlKey0_" .. index, "form action takes over the key")
+		eq(Binding(key), "click:GamepadUnlockedKey0_" .. index, "form action takes over the key")
 		M.Tap(key)
 		eq(Used(), tostring(304 + index), "the key casts the form's slot")
 	end
@@ -908,7 +897,7 @@ end)
 test("stance set swaps slots with the stance, in combat", function()
 	Load({ stanceSet = "lt" })
 	-- before the client has evaluated the drivers the buttons already point at the plain slots
-	eq(M.frames.FreeControlKey1_1:GetAttribute("action"), 185, "key button has a slot straight away")
+	eq(M.frames.GamepadUnlockedKey1_1:GetAttribute("action"), 185, "key button has a slot straight away")
 	eq(Slots(1), "185 186 187 188 189 190 191 192", "and so does the picture")
 	M.RunDrivers()
 	eq(Slots(1), "185 186 187 188 189 190 191 192", "no stance")
@@ -916,7 +905,7 @@ test("stance set swaps slots with the stance, in combat", function()
 	M.bonusbar = 2
 	M.RunDrivers()
 	eq(Slots(1), "273 274 275 276 277 278 279 280", "stance 2")
-	eq(M.frames.FreeControlKey1_1:GetAttribute("action"), 273, "the key button follows")
+	eq(M.frames.GamepadUnlockedKey1_1:GetAttribute("action"), 273, "the key button follows")
 	M.KeyDown("PADLTRIGGER")
 	M.Tap("PADDLEFT")
 	eq(Used(), "273", "casts the stance slot")
@@ -1018,29 +1007,29 @@ end)
 
 test("any class can ask for two changing sets, or two and the D-pad", function()
 	Load({ stanceSet = "ltrt" })
-	SlashCmdList.FREECONTROL("stance ltrt")
+	SlashCmdList.GAMEPADUNLOCKED("stance ltrt")
 	truthy(Printed("Changes with your stance or form: RT set and LT set, on page 1%."), "two sets, in words, and the page they change on")
 	M.bonusbar = 2
 	M.RunDrivers()
 	eq(Slots(2), "273 274 275 276 277 278 279 280", "right set")
 	eq(Slots(1), "85 86 87 88 89 90 91 92", "left set")
 	eq(Slots(0), CASTER[0], "D-pad stays")
-	SlashCmdList.FREECONTROL("stance all")
+	SlashCmdList.GAMEPADUNLOCKED("stance all")
 	truthy(Printed("Changes with your stance or form: RT set, LT set and the D%-pad, on page 1%."), "the command says what changes now")
 	M.RunDrivers()
 	eq(Slots(0), "93 94 95 96 - - - -", "D-pad joins in")
-	SlashCmdList.FREECONTROL("stance none")
+	SlashCmdList.GAMEPADUNLOCKED("stance none")
 	truthy(Printed("Changes with your stance or form: nothing%."), "and when nothing does")
 	eq(#StanceDrivers(), 0, "no driver is left behind")
 	for set = 0, 3 do eq(Slots(set), CASTER[set], "everything back on its plain slot, set " .. set) end
 	M.printed = {}
-	SlashCmdList.FREECONTROL("stance sideways")
+	SlashCmdList.GAMEPADUNLOCKED("stance sideways")
 	eq(ns.db.stanceSet, "none", "a choice that does not exist changes nothing")
-	truthy(Printed("/fc stance auto"), "and brings up the help")
+	truthy(Printed("/gpu stance auto"), "and brings up the help")
 end)
 
 test("only D-pad buttons that are action slots change with the stance", function()
-	local roles = { "cmd:TARGETNEARESTENEMY", "action", "action", "action", "action", "cmd:FREECONTROL_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }
+	local roles = { "cmd:TARGETNEARESTENEMY", "action", "action", "action", "action", "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }
 	Load({ stanceSet = "all", roles = roles })
 	M.bonusbar = 1
 	M.RunDrivers()
@@ -1063,7 +1052,7 @@ test("a Druid who chose the changing sets by hand is not told what automatic doe
 	Load({ stanceSet = "all" })
 	eq(Printed("Druid"), false, "nothing said")
 	eq(ns.db.stanceNoteShown, false, "and it is kept for when they go back to automatic")
-	SlashCmdList.FREECONTROL("stance rt")
+	SlashCmdList.GAMEPADUNLOCKED("stance rt")
 	M.bonusbar = 1
 	M.RunDrivers()
 	eq(Slots(2), "265 266 267 268 269 270 271 272", "the one set they chose changes")
@@ -1104,7 +1093,7 @@ test("settings changed in combat wait for the fight to end", function()
 	M.EnterCombat()
 	ns.db.roles[6] = "cmd:TARGETNEARESTENEMY"
 	eq(ns.RequestRefresh(), false, "queued")
-	eq(Binding("PAD4"), "click:FreeControlMouse", "not applied yet")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "not applied yet")
 	M.LeaveCombat()
 	eq(Binding("PAD4"), "cmd:TARGETNEARESTENEMY", "applied after combat")
 end)
@@ -1116,9 +1105,9 @@ test("switching off hands everything back, switching on restores it", function()
 	eq(M.cvars.SoftTargetInteract, "3", "interact key on")
 	eq(M.cvars.SoftTargetInteractRange, "20.000000", "gamepad reach")
 	eq(M.cvars.GamePadEmulateShift, "none", "left trigger no longer stands in for Shift")
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	eq(next(M.bindings), nil, "no bindings left")
-	eq(M.frames.FreeControlBar:IsShown(), false, "bar hidden")
+	eq(M.frames.GamepadUnlockedBar:IsShown(), false, "bar hidden")
 	eq(M.cvars.GamePadEnable, "0", "controller input back to the player's value")
 	eq(M.cvars.SoftTargetInteract, "1", "interact key back")
 	eq(M.cvars.SoftTargetInteractRange, "10.000000", "reach back")
@@ -1126,9 +1115,9 @@ test("switching off hands everything back, switching on restores it", function()
 	for slot, refs in pairs(M.rangeRefs) do eq(refs, 0, "range checks released for slot " .. slot) end
 	eq(#M.drivers, 0, "no drivers left")
 
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	eq(Binding("PAD1"), "cmd:JUMP", "bound again")
-	truthy(M.frames.FreeControlBar:IsShown(), "bar back")
+	truthy(M.frames.GamepadUnlockedBar:IsShown(), "bar back")
 	eq(M.cvars.GamePadEnable, "1", "controller input on again")
 	eq(M.rangeRefs[185], 1, "range checks asked for again, once")
 end)
@@ -1182,7 +1171,7 @@ test("with the regular action bars as the slots, automatic leaves every stance a
 	eq(Slots(1), "61 62 63 64 65 66 67 68", "the left set stays on the Bottom Left bar")
 	eq(Slots(0), "37 38 39 40 - - - -", "and the D-pad on the Left bar")
 	eq(Printed("Druid:"), false, "and a Druid is not told otherwise")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Changes with your stance or form %(setting: auto%): nothing"), "status says so")
 end)
 
@@ -1199,7 +1188,7 @@ test("with the regular action bars as the slots, a set asked for by hand changes
 	M.ShapeshiftTo(nil)
 	eq(Slots(2), "49 50 51 52 53 54 55 56", "back on the Bottom Right bar outside the stance")
 	M.LeaveCombat()
-	SlashCmdList.FREECONTROL("stance all")
+	SlashCmdList.GAMEPADUNLOCKED("stance all")
 	truthy(Printed("Changes with your stance or form: RT set and the D%-pad%."), "one set and the D-pad: there is nowhere to keep a second set, and no page to name")
 	M.ShapeshiftTo("Stealth")
 	eq(Slots(2), "73 74 75 76 77 78 79 80", "the set")
@@ -1215,7 +1204,7 @@ test("a client without the controller's stance bars still changes one set, kept 
 	M.ShapeshiftTo("Stealth")
 	eq(Slots(1), "73 74 75 76 77 78 79 80", "the set changes, in the regular action bar's slots for the stance")
 	eq(Slots(2), "193 194 195 196 197 198 199 200", "the other set does not")
-	SlashCmdList.FREECONTROL("stance all")
+	SlashCmdList.GAMEPADUNLOCKED("stance all")
 	eq(Slots(2), "73 74 75 76 77 78 79 80", "asked for everything: the first set takes those slots")
 	eq(Slots(0), "81 82 83 84 - - - -", "the D-pad the last four")
 	eq(Slots(1), "185 186 187 188 189 190 191 192", "and the second set, with nowhere to go, stays")
@@ -1223,8 +1212,8 @@ end)
 
 test("dragging the handle moves the bar, and its centre stays put when the scale changes", function()
 	Load()
-	local mover, bar = nil, M.frames.FreeControlBar
-	SlashCmdList.FREECONTROL("unlock")
+	local mover, bar = nil, M.frames.GamepadUnlockedBar
+	SlashCmdList.GAMEPADUNLOCKED("unlock")
 	mover = ns.Bars.mover
 	truthy(mover:IsShown(), "handle shown")
 	eq(mover.__calls.SetSize[1], 760, "handle covers the bar")
@@ -1237,18 +1226,18 @@ test("dragging the handle moves the bar, and its centre stays put when the scale
 	eq(mover.__moving, false, "dropped")
 	eq(ns.db.point[1], 100, "x from the bottom-centre")
 	eq(ns.db.point[2], 400, "y")
-	SlashCmdList.FREECONTROL("scale 2")
+	SlashCmdList.GAMEPADUNLOCKED("scale 2")
 	eq(bar.__calls.SetPoint[4], 50, "offset divided by the scale")
 	eq(bar.__calls.SetPoint[5], 200, "offset divided by the scale")
 	eq(mover.__calls.SetSize[1], 1520, "handle grows with the bar")
 	eq(mover.__calls.SetPoint[4], 100, "handle stays in screen units")
-	SlashCmdList.FREECONTROL("lock")
+	SlashCmdList.GAMEPADUNLOCKED("lock")
 	eq(mover:IsShown(), false, "handle hidden")
 end)
 
 test("a drag is ended when combat starts", function()
 	Load()
-	SlashCmdList.FREECONTROL("unlock")
+	SlashCmdList.GAMEPADUNLOCKED("unlock")
 	local mover = ns.Bars.mover
 	mover:GetScript("OnDragStart")(mover)
 	mover.__center = { 700, 350 }
@@ -1262,8 +1251,8 @@ end)
 
 test("if the client is already locked down when combat is announced, the bar catches up afterwards", function()
 	Load()
-	SlashCmdList.FREECONTROL("unlock")
-	local mover, bar = ns.Bars.mover, M.frames.FreeControlBar
+	SlashCmdList.GAMEPADUNLOCKED("unlock")
+	local mover, bar = ns.Bars.mover, M.frames.GamepadUnlockedBar
 	mover:GetScript("OnDragStart")(mover)
 	mover.__center = { 700, 350 }
 	M.combat = true -- lockdown first, then the event: nothing protected may be touched now
@@ -1276,21 +1265,25 @@ end)
 
 test("slash commands", function()
 	Load()
-	SlashCmdList.FREECONTROL("page 2")
+	SlashCmdList.GAMEPADUNLOCKED("page 2")
 	eq(Slots(1), "213 214 215 216 217 218 219 220", "page 2")
-	SlashCmdList.FREECONTROL("slots bars")
+	SlashCmdList.GAMEPADUNLOCKED("slots bars")
 	eq(Slots(1), "61 62 63 64 65 66 67 68", "bars")
-	SlashCmdList.FREECONTROL("key lt PADLSHOULDER")
-	eq(Binding("PADLSHOULDER"), "click:FreeControlTrigger1", "left trigger moved")
+	SlashCmdList.GAMEPADUNLOCKED("key lt PADLSHOULDER")
+	eq(Binding("PADLSHOULDER"), "click:GamepadUnlockedTrigger1", "left trigger moved")
 	eq(Binding("PADLTRIGGER"), nil, "old key released")
-	SlashCmdList.FREECONTROL("key 8 SPACE")
+	SlashCmdList.GAMEPADUNLOCKED("key 8 SPACE")
 	eq(Binding("SPACE"), "cmd:JUMP", "slot key moved")
-	SlashCmdList.FREECONTROL("")
-	eq(M.opened[1], "FreeControl", "opens the settings page")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("")
+	truthy(ns.Console:IsOpen(), "opens Gamepad Unlocked's settings window")
+	SlashCmdList.GAMEPADUNLOCKED("")
+	eq(ns.Console:IsOpen(), false, "and closes it")
+	SlashCmdList.GAMEPADUNLOCKED("options")
+	eq(M.opened[1], "Gamepad Unlocked", "/gpu options opens the pages in the game's Options window")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("State: active"), "status prints")
-	SlashCmdList.FREECONTROL("nonsense")
-	truthy(Printed("/fc status"), "help prints")
+	SlashCmdList.GAMEPADUNLOCKED("nonsense")
+	truthy(Printed("/gpu status"), "help prints")
 end)
 
 test("the minimap button opens the settings and closes them, can be dragged, and can be switched off", function()
@@ -1302,17 +1295,16 @@ test("the minimap button opens the settings and closes them, can be dragged, and
 	SettingsPanel = CreateFrame("Frame", "SettingsPanel")
 	SettingsPanel:Hide()
 	Load()
-	local button = M.frames.FreeControlMinimapButton
+	local button = M.frames.GamepadUnlockedMinimapButton
 	truthy(button and button:IsShown(), "there from the start")
 	eq(button:GetParent(), Minimap, "on the minimap")
 
 	M.opened = {}
 	button:GetScript("OnClick")(button, "LeftButton")
-	eq(M.opened[1], "FreeControl", "a click opens the settings page")
-	SettingsPanel:Show()
+	truthy(ns.Console:IsOpen(), "a click opens Gamepad Unlocked's settings window")
 	button:GetScript("OnClick")(button, "LeftButton")
-	eq(SettingsPanel:IsShown(), false, "and another closes the settings window")
-	eq(#M.opened, 1, "without opening anything")
+	eq(ns.Console:IsOpen(), false, "and another closes it")
+	eq(#M.opened, 0, "the game's Options window is not used")
 
 	button:GetScript("OnDragStart")(button)
 	button:GetScript("OnUpdate")(button)
@@ -1331,13 +1323,13 @@ test("the minimap button opens the settings and closes them, can be dragged, and
 	box:SetChecked(false)
 	box:GetScript("OnClick")(box)
 	eq(button:IsShown(), false, "unticked, the button is gone")
-	SlashCmdList.FREECONTROL("minimap on")
-	truthy(button:IsShown() and box:GetChecked(), "/fc minimap on brings it back and ticks the box")
-	SlashCmdList.FREECONTROL("minimap off")
-	eq(button:IsShown(), false, "/fc minimap off hides it")
+	SlashCmdList.GAMEPADUNLOCKED("minimap on")
+	truthy(button:IsShown() and box:GetChecked(), "/gpu minimap on brings it back and ticks the box")
+	SlashCmdList.GAMEPADUNLOCKED("minimap off")
+	eq(button:IsShown(), false, "/gpu minimap off hides it")
 	eq(ns.db.minimapIcon, false, "and that is remembered")
 	M.EnterCombat()
-	SlashCmdList.FREECONTROL("minimap on")
+	SlashCmdList.GAMEPADUNLOCKED("minimap on")
 	truthy(button:IsShown(), "back, in a fight too")
 	M.LeaveCombat()
 	eq(button.__calls.SetPoint[5], 75, "where it was left")
@@ -1374,7 +1366,7 @@ test("the D-pad, A and B work the quest window: accept, choose a reward, complet
 	QuestInfoRewardsFrame = { RewardButtons = { first, second, third, given } }
 	Load()
 	local menus = ns.Menus
-	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "with no window open the D-pad is the bar's")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedKey0_1", "with no window open the D-pad is the bar's")
 
 	-- The game keeps Accept switched off while the quest's text is being written out.
 	QuestFrameAcceptButton.__enabled = false
@@ -1383,12 +1375,12 @@ test("the D-pad, A and B work the quest window: accept, choose a reward, complet
 	eq(menus.focus, QuestFrameDeclineButton, "with Accept still switched off there is only Decline")
 	QuestFrameAcceptButton.__enabled = true
 	M.Advance(0.2)
-	eq(Binding("PADDLEFT"), "click:FreeControlMenuPadPADDLEFT", "the D-pad moves the highlight")
-	eq(Binding("PAD1"), "click:FreeControlMenuPadPAD1", "A presses")
-	eq(Binding("PAD2"), "click:FreeControlMenuPadPAD2", "B closes")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedMenuPadPADDLEFT", "the D-pad moves the highlight")
+	eq(Binding("PAD1"), "click:GamepadUnlockedMenuPadPAD1", "A presses")
+	eq(Binding("PAD2"), "click:GamepadUnlockedMenuPadPAD2", "B closes")
 	eq(Binding("PADLTRIGGER"), nil, "and the bar has let go of the triggers too")
 	eq(menus.focus, QuestFrameAcceptButton, "the highlight goes to Accept as soon as it can be pressed")
-	truthy(M.frames.FreeControlMenuFocus:IsShown(), "and shows")
+	truthy(M.frames.GamepadUnlockedMenuFocus:IsShown(), "and shows")
 	M.Tap("PADDRIGHT")
 	eq(menus.focus, QuestFrameDeclineButton, "right: Decline")
 	M.Tap("PADDRIGHT")
@@ -1422,24 +1414,24 @@ test("the D-pad, A and B work the quest window: accept, choose a reward, complet
 
 	M.EnterCombat()
 	eq(menus:IsActive(), false, "a fight starts: the controller is the bar's")
-	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "with its buttons back")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedKey0_1", "with its buttons back")
 	M.LeaveCombat()
 	truthy(menus:IsActive(), "and the window's again when the fight is over")
 
 	M.Tap("PAD2")
 	eq(QuestFrame:IsShown(), false, "B closes the window")
 	eq(menus:IsActive(), false, "which gives the controller back")
-	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "the D-pad is the bar's")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedKey0_1", "the D-pad is the bar's")
 	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "X is Interact")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "and the triggers are triggers")
-	eq(M.frames.FreeControlMenuFocus:IsShown(), false, "the highlight is gone")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "and the triggers are triggers")
+	eq(M.frames.GamepadUnlockedMenuFocus:IsShown(), false, "the highlight is gone")
 
-	SlashCmdList.FREECONTROL("menus off")
+	SlashCmdList.GAMEPADUNLOCKED("menus off")
 	QuestFrame:Show()
-	eq(menus:IsActive(), false, "/fc menus off: the window is left to the mouse")
-	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "and the bar keeps its buttons")
-	SlashCmdList.FREECONTROL("menus on")
-	truthy(menus:IsActive(), "/fc menus on, with the window open: it has the controller at once")
+	eq(menus:IsActive(), false, "/gpu menus off: the window is left to the mouse")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedKey0_1", "and the bar keeps its buttons")
+	SlashCmdList.GAMEPADUNLOCKED("menus on")
+	truthy(menus:IsActive(), "/gpu menus on, with the window open: it has the controller at once")
 	QuestFrame:Hide()
 	QuestFrame, QuestFrameDetailPanel, QuestFrameRewardPanel, QuestInfoRewardsFrame = nil, nil, nil, nil
 	QuestFrameAcceptButton, QuestFrameDeclineButton, QuestFrameCompleteQuestButton = nil, nil, nil
@@ -1474,7 +1466,7 @@ test("the D-pad picks where to fly on the flight master's map, and A flies there
 	eq(nodes[1].clicked + nodes[4].clicked, 0, "where you are and where you cannot go are never pressed")
 	M.Tap("PAD2")
 	eq(TaxiFrame:IsShown(), false, "B closes the map")
-	eq(Binding("PADDLEFT"), "click:FreeControlKey0_1", "and the bar has its buttons back")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedKey0_1", "and the bar has its buttons back")
 	TaxiFrame, NumTaxiNodes, TaxiNodeGetType = nil, nil, nil
 	for index = 1, #places do _G["TaxiButton" .. index] = nil end
 end)
@@ -1507,16 +1499,15 @@ test("the Interact button shows what a press would do: attack, or the game's pic
 	hostile = true
 	M.Advance(0.3)
 	eq(x.cue:GetTexture(), "Interface/Cursor/Skin", "an enemy targeted out of a fight: Interact still takes the corpse nearby, and says so")
-	M.targetHarm = true
 	M.EnterCombat()
-	M.RunDrivers()
-	eq(x.cue:IsShown(), false, "in the fight a press attacks, whatever lies nearby")
+	M.Fire("PLAYER_ENTER_COMBAT")
+	eq(x.cue:IsShown(), false, "swinging, a press stays on the enemy, whatever lies nearby")
 	truthy(x.disc:IsShown(), "and the button shows the attack")
 	truthy(tostring(x.disc:GetTexture()):find("Ability_MeleeDamage", 1, true), "by an attack's icon (Auto Attack's own where the game tells it)")
-	M.targetHarm, hostile = false, false
+	hostile = false
+	M.Fire("PLAYER_LEAVE_COMBAT")
 	M.LeaveCombat()
-	M.RunDrivers()
-	eq(x.cue:GetTexture(), "Interface/Cursor/Skin", "the fight over: the corpse again")
+	eq(x.cue:GetTexture(), "Interface/Cursor/Skin", "the swing over: the corpse again")
 
 	drawn.softinteract = nil
 	hostile = true
@@ -1538,8 +1529,8 @@ test("the Interact button shows what a press would do: attack, or the game's pic
 end)
 
 test("a job that targets a party member is dark while there is nobody for it to target", function()
-	local roles = { "cmd:TARGETPARTYMEMBER1", "cmd:TARGETPARTYMEMBER3", "cmd:FREECONTROL_PARTYNEXT", "cmd:JUMP",
-		"cmd:INTERACTTARGET", "cmd:FREECONTROL_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:FREECONTROL_PARTYLAST" }
+	local roles = { "cmd:TARGETPARTYMEMBER1", "cmd:TARGETPARTYMEMBER3", "cmd:GAMEPADUNLOCKED_PARTYNEXT", "cmd:JUMP",
+		"cmd:INTERACTTARGET", "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:GAMEPADUNLOCKED_PARTYLAST" }
 	M.units = {}
 	Load({ roles = roles, mouseStep = 2 })
 	local function Shade(index)
@@ -1593,8 +1584,8 @@ end)
 
 test("status says so when a trigger is still the game's mouse-click button", function()
 	Load()
-	eq(Problem("mouse%-click button"), false, "not by default: FreeControl moves the clicks to the stick clicks")
-	SlashCmdList.FREECONTROL("click left game")
+	eq(Problem("mouse%-click button"), false, "not by default: Gamepad Unlocked moves the clicks to the stick clicks")
+	SlashCmdList.GAMEPADUNLOCKED("click left game")
 	eq(M.cvars.GamePadCursorLeftClick, "PADRTRIGGER", "left to the game, the client's own RT is back")
 	truthy(Problem("PADRTRIGGER is also the controller's mouse%-click button"), "and status points it out")
 end)
@@ -1624,13 +1615,13 @@ test("pressing Y while playing with the controller brings out a pointer that can
 	eq(table.concat(M.pointerCalls, ", "), "pointer false, camera true", "in the reverse order")
 end)
 
-test("switching FreeControl off forgets a request the game had not answered", function()
+test("switching Gamepad Unlocked off forgets a request the game had not answered", function()
 	Load()
 	M.refuseCursor = 1
 	M.Tap("PAD4")
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	M.Advance(1)
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	M.Advance(1)
 	eq(M.cursorControl, false, "no pointer pops out later")
 	eq(ns.Mouse:GetHistory().retried, 0, "because nothing was asked a second time")
@@ -1638,7 +1629,7 @@ end)
 
 test("the mouse button acts once for a press, however long it is held", function()
 	Load()
-	local button = M.frames.FreeControlMouse
+	local button = M.frames.GamepadUnlockedMouse
 	eq(button.__clicks.down and button.__clicks.up, true, "it hears the press and the release, as the triggers do")
 	M.KeyDown("PAD4")
 	eq(M.PointerVisible(), true, "out on the press")
@@ -1651,27 +1642,27 @@ end)
 
 test("the Key Bindings screen lists the page and release bindings", function()
 	Load()
-	eq(BINDING_NAME_FREECONTROL_TOGGLECURSOR, nil, "no binding for the mouse button: the addon binds that itself")
+	eq(BINDING_NAME_GAMEPADUNLOCKED_TOGGLECURSOR, nil, "no binding for the mouse button: the addon binds that itself")
 	eq(ns.ToggleCursor, nil, "and no function for one to call")
 	local names = {}
-	for name in ReadFile("FreeControl/Bindings.xml"):gmatch('<Binding name="([^"]+)"') do
+	for name in ReadFile("GamepadUnlocked/Bindings.xml"):gmatch('<Binding name="([^"]+)"') do
 		names[#names + 1] = name
 		truthy(M.frames[name:match("^CLICK (%w+):LeftButton$")], "a click on a button that exists: " .. name)
 		truthy(_G["BINDING_NAME_" .. name], "with a name to show: " .. name)
 	end
 	table.sort(names)
-	eq(table.concat(names, " | "), "CLICK FreeControlChatToggle:LeftButton | CLICK FreeControlGroupAccept:LeftButton | CLICK FreeControlGroupInvite:LeftButton | CLICK FreeControlGroupInviteOrRequest:LeftButton | CLICK FreeControlGroupLeave:LeftButton | CLICK FreeControlGroupMenu:LeftButton | CLICK FreeControlGroupRequest:LeftButton | CLICK FreeControlLayerRelease:LeftButton | CLICK FreeControlLootGreed:LeftButton | CLICK FreeControlLootNeed:LeftButton | CLICK FreeControlLootPass:LeftButton | CLICK FreeControlPageNext:LeftButton | CLICK FreeControlPagePrev:LeftButton | CLICK FreeControlPartyFirst:LeftButton | CLICK FreeControlPartyLast:LeftButton | CLICK FreeControlPartyNext:LeftButton | CLICK FreeControlPartyPrev:LeftButton | CLICK FreeControlPhrasesToggle:LeftButton", "page buttons, layer release, the four party buttons and the two for the chat")
-	eq(GetBindingName(ns.Bindings.PAGE_COMMANDS.next), "FreeControl: next page", "named")
-	eq(GetBindingName(ns.Bindings.PAGE_COMMANDS.prev), "FreeControl: previous page", "both of them")
+	eq(table.concat(names, " | "), "CLICK GamepadUnlockedChatToggle:LeftButton | CLICK GamepadUnlockedGroupAccept:LeftButton | CLICK GamepadUnlockedGroupInvite:LeftButton | CLICK GamepadUnlockedGroupInviteOrRequest:LeftButton | CLICK GamepadUnlockedGroupLeave:LeftButton | CLICK GamepadUnlockedGroupMenu:LeftButton | CLICK GamepadUnlockedGroupRequest:LeftButton | CLICK GamepadUnlockedLayerRelease:LeftButton | CLICK GamepadUnlockedLootGreed:LeftButton | CLICK GamepadUnlockedLootNeed:LeftButton | CLICK GamepadUnlockedLootPass:LeftButton | CLICK GamepadUnlockedPageNext:LeftButton | CLICK GamepadUnlockedPagePrev:LeftButton | CLICK GamepadUnlockedPartyFirst:LeftButton | CLICK GamepadUnlockedPartyLast:LeftButton | CLICK GamepadUnlockedPartyNext:LeftButton | CLICK GamepadUnlockedPartyPlace1:LeftButton | CLICK GamepadUnlockedPartyPlace2:LeftButton | CLICK GamepadUnlockedPartyPlace3:LeftButton | CLICK GamepadUnlockedPartyPlace4:LeftButton | CLICK GamepadUnlockedPartyPrev:LeftButton | CLICK GamepadUnlockedPhrasesToggle:LeftButton | CLICK GamepadUnlockedSettingsToggle:LeftButton | CLICK GamepadUnlockedWheel1:LeftButton | CLICK GamepadUnlockedWheel2:LeftButton | CLICK GamepadUnlockedWheel3:LeftButton | CLICK GamepadUnlockedWheel4:LeftButton | CLICK GamepadUnlockedWheel5:LeftButton | CLICK GamepadUnlockedWheel6:LeftButton", "page buttons, layer release, the eight party buttons and the two for the chat")
+	eq(GetBindingName(ns.Bindings.PAGE_COMMANDS.next), "Gamepad Unlocked: next page", "named")
+	eq(GetBindingName(ns.Bindings.PAGE_COMMANDS.prev), "Gamepad Unlocked: previous page", "both of them")
 end)
 
-test("/fc mouse typed with a real mouse in hand does not throw the game into camera mode", function()
+test("/gpu mouse typed with a real mouse in hand does not throw the game into camera mode", function()
 	Load()
-	SlashCmdList.FREECONTROL("mouse")
+	SlashCmdList.GAMEPADUNLOCKED("mouse")
 	eq(M.PointerVisible(), true, "out")
 	M.Advance(0.02)
 	eq(Binding("PADLSTICK"), "cmd:CAMERAORSELECTORMOVE", "the clicks follow")
-	SlashCmdList.FREECONTROL("mouse")
+	SlashCmdList.GAMEPADUNLOCKED("mouse")
 	eq(M.cursorControl, false, "away")
 	eq(M.freeLook, false, "without handing the camera to a controller nobody is holding")
 	M.Advance(0.02)
@@ -1705,7 +1696,7 @@ test("if the game never brings the pointer out, that is said once and the click 
 	M.Advance(0.5)
 	M.Advance(0.5)
 	eq(M.cursorControl, false, "still no pointer")
-	truthy(Printed("The game did not bring the mouse pointer out%. Type /fc status"), "said, with what to do")
+	truthy(Printed("The game did not bring the mouse pointer out%. Type /gpu status"), "said, with what to do")
 	eq(Binding("PADLSTICK"), nil, "and the stick clicks are the player's own again")
 	eq(ns.Mouse:GetHistory().refused, 1, "counted")
 	local lines = #M.printed
@@ -1716,7 +1707,7 @@ test("if the game never brings the pointer out, that is said once and the click 
 	eq(ns.Mouse:GetHistory().refused, 2, "though it is counted")
 	M.Advance(5)
 	eq(ns.Mouse:GetHistory().asked, 2, "and it does not keep asking")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("mouse button pressed 2 times, pointer asked for 2 times, came out 0, needed a second request 2, never came 2%. Last: the game did not bring it out"), "status has the whole story")
 end)
 
@@ -1724,9 +1715,9 @@ test("a pointer the player puts away before the game answered is not asked for a
 	Load()
 	M.refuseCursor = 1
 	M.Tap("PAD4")
-	SlashCmdList.FREECONTROL("mouse") -- the pointer is not out, so this asks for it too
+	SlashCmdList.GAMEPADUNLOCKED("mouse") -- the pointer is not out, so this asks for it too
 	eq(M.cursorControl, true, "out")
-	SlashCmdList.FREECONTROL("mouse")
+	SlashCmdList.GAMEPADUNLOCKED("mouse")
 	eq(M.cursorControl, false, "away")
 	M.Advance(1)
 	eq(M.cursorControl, false, "and it stays away")
@@ -1739,7 +1730,7 @@ test("a client that cannot say whether it is in camera mode still gets its point
 	M.Tap("PAD4")
 	eq(M.cursorControl, true, "out")
 	M.Advance(0.02)
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Controller steers the camera: this client does not say%. Using the controller: this client does not say"), "and status says what it cannot know")
 	M.Tap("PAD4")
 	eq(M.cursorControl, false, "away")
@@ -1775,26 +1766,26 @@ end
 
 test("a new setup has the mouse pointer on Y", function()
 	Load()
-	eq(ns.db.roles[6], "cmd:FREECONTROL_TOGGLECURSOR", "new setup")
+	eq(ns.db.roles[6], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "new setup")
 	eq(ns.Mouse:GetBarButtonName(), "Y", "found by name")
 	eq(Printed("New:"), false, "and it is not told what is new")
 end)
 
 test("a setup from before 1.3 gets the mouse button on Y, bound by the addon, and is told once", function()
-	M.userBindings = { PAD4 = "FREECONTROL_TOGGLECURSOR" } -- what 1.2 asked the player to set up
+	M.userBindings = { PAD4 = "GAMEPADUNLOCKED_TOGGLECURSOR" } -- what 1.2 asked the player to set up
 	Load(OldSetup({ mouseTipShown = true }))
 	eq(ns.db.mouseTipShown, nil, "a leftover of 1.2 is cleared out of the saved settings")
-	eq(ns.db.roles[6], "cmd:FREECONTROL_TOGGLECURSOR", "Y is the mouse button now")
-	eq(Binding("PAD4"), "click:FreeControlMouse", "and FreeControl binds it, over whatever was there")
+	eq(ns.db.roles[6], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "Y is the mouse button now")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "and Gamepad Unlocked binds it, over whatever was there")
 	truthy(Printed("New: Y is now the mouse button%. Press it and the right stick steers a mouse pointer; Left stick click is the left click and Right stick click is the right click"), "told what it does")
 	truthy(Printed("To give Y another job, click it on the bar"), "and how to undo it")
 	M.Tap("PAD4")
 	eq(M.PointerVisible(), true, "it works straight away")
 	M.Tap("PAD4")
-	local saved = FreeControlCharacterDB
+	local saved = GamepadUnlockedCharacterDB
 	M.printed = {}
 	saved.roles[6] = "pass" -- the player takes it off again
-	M.Fire("ADDON_LOADED", "FreeControl")
+	M.Fire("ADDON_LOADED", "GamepadUnlocked")
 	M.Fire("PLAYER_LOGIN")
 	eq(saved.roles[6], "pass", "which is respected from then on")
 	eq(Printed("New:"), false, "and nothing is said again")
@@ -1804,14 +1795,14 @@ test("a Y that had another job becomes the mouse button too, once, and chat says
 	local roles = { unpack(OLD_ROLES) }
 	roles[6] = "cmd:TARGETNEARESTENEMY"
 	Load(OldSetup({ roles = roles }))
-	eq(ns.db.roles[6], "cmd:FREECONTROL_TOGGLECURSOR", "Y is the mouse button")
-	eq(Binding("PAD4"), "click:FreeControlMouse", "and is bound as one")
+	eq(ns.db.roles[6], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "Y is the mouse button")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "and is bound as one")
 	truthy(Printed("New: Y is now the mouse button%. Press it and the right stick steers a mouse pointer"), "told")
 	truthy(Printed("It was \"Target nearest enemy\" before: to put that back, click Y on the bar%."), "with what it was and how to get it back")
-	local saved = FreeControlCharacterDB
+	local saved = GamepadUnlockedCharacterDB
 	M.printed = {}
 	saved.roles[6] = "cmd:TARGETNEARESTENEMY" -- the player puts it back
-	M.Fire("ADDON_LOADED", "FreeControl")
+	M.Fire("ADDON_LOADED", "GamepadUnlocked")
 	M.Fire("PLAYER_LOGIN")
 	eq(saved.roles[6], "cmd:TARGETNEARESTENEMY", "and from then on their choice stands")
 	eq(Printed("New:"), false, "with nothing more said")
@@ -1822,20 +1813,20 @@ test("a Y that was an action slot becomes the mouse button, and what was in the 
 	roles[6] = "action"
 	M.actions[14] = { texture = "icon" } -- Y's own slot on page 1
 	Load(OldSetup({ roles = roles }))
-	eq(ns.db.roles[6], "cmd:FREECONTROL_TOGGLECURSOR", "Y is the mouse button")
+	eq(ns.db.roles[6], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "Y is the mouse button")
 	truthy(Printed("It was an action slot before, and what was in it is still there: to put that back, click Y on the bar%."), "told")
 	eq(#M.picked + #M.placed, 0, "nothing was moved out of the slot")
 	ns.db.roles[6] = "action"
 	ns.RequestRefresh()
 	eq(ns.Buttons:GetSlot(0, 6), 14, "switched back, it shows the same slot")
-	eq(M.frames.FreeControlButton0_6.fc.hasAction, true, "with its action")
+	eq(M.frames.GamepadUnlockedButton0_6.fc.hasAction, true, "with its action")
 end)
 
 test("a setup that 1.3.0 left without a mouse button, because Y had a job, gets one now", function()
 	local roles = { unpack(OLD_ROLES) }
 	roles[6] = "cmd:OPENALLBAGS"
 	Load(OldSetup({ roles = roles, mouseButtonSet = true, mouseNews = "taken" })) -- as 1.3.0 saved it
-	eq(ns.db.roles[6], "cmd:FREECONTROL_TOGGLECURSOR", "Y is the mouse button")
+	eq(ns.db.roles[6], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "Y is the mouse button")
 	truthy(Printed("It was \"Bags\" before"), "and chat says what it was")
 	eq(ns.db.mouseButtonSet, nil, "1.3.0's own note is cleared out of the saved settings")
 end)
@@ -1843,16 +1834,16 @@ end)
 test("news that 1.3.0 had not said yet is still said", function()
 	M.gamepadUI = true
 	Load({ introShown = true, mouseButtonSet = true, mouseNews = "given" }) -- 1.3.0 gave Y the job with the Gamepad UI on
-	eq(Printed("New:"), false, "not while FreeControl is idle")
+	eq(Printed("New:"), false, "not while Gamepad Unlocked is idle")
 	M.gamepadUI = false
-	M.Fire("ADDON_LOADED", "FreeControl")
+	M.Fire("ADDON_LOADED", "GamepadUnlocked")
 	M.Fire("PLAYER_LOGIN")
-	truthy(Printed("New: Y is now the mouse button.*To give Y another job, click it on the bar%."), "said once FreeControl is in use")
+	truthy(Printed("New: Y is now the mouse button.*To give Y another job, click it on the bar%."), "said once Gamepad Unlocked is in use")
 end)
 
 test("a setup from before 1.3 that has the mouse button on another button is left alone", function()
 	local roles = { unpack(OLD_ROLES) }
-	roles[5] = "cmd:FREECONTROL_TOGGLECURSOR"
+	roles[5] = "cmd:GAMEPADUNLOCKED_TOGGLECURSOR"
 	Load(OldSetup({ roles = roles }))
 	eq(ns.db.roles[6], "pass", "Y untouched")
 	eq(ns.Mouse:GetBarButtonName(), "X", "the player's own choice stands")
@@ -1878,10 +1869,10 @@ test("the stick clicks become the game's mouse-click buttons, and the player's o
 	Load()
 	eq(M.cvars.GamePadCursorLeftClick, "PADLSTICK", "left click")
 	eq(M.cvars.GamePadCursorRightClick, "PADRSTICK", "right click")
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	eq(M.cvars.GamePadCursorLeftClick, "PADRTRIGGER", "the client's own left click is back")
 	eq(M.cvars.GamePadCursorRightClick, "PADRSHOULDER", "and its right click")
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	eq(M.cvars.GamePadCursorLeftClick, "PADLSTICK", "ours again")
 	M.Fire("PLAYER_LOGOUT")
 	eq(M.cvars.GamePadCursorLeftClick, "PADRTRIGGER", "and restored at logout")
@@ -1915,7 +1906,7 @@ end)
 
 test("in a fight the mouse button still brings the pointer out and rebinds the clicks", function()
 	Load()
-	SlashCmdList.FREECONTROL("scroll off") -- the triggers stay triggers with the pointer out: this is about the clicks
+	SlashCmdList.GAMEPADUNLOCKED("scroll off") -- the triggers stay triggers with the pointer out: this is about the clicks
 	ns.Options.Bind("PADPADDLE1", ns.Bindings.RELEASE_COMMAND)
 	M.EnterCombat()
 	M.Tap("PADDUP")
@@ -1943,7 +1934,7 @@ test("when the game brings the pointer out or puts it away by itself, the clicks
 	M.GameHidesPointer() -- the character jumped
 	M.Advance(0.02)
 	eq(Binding("PADRSTICK"), nil, "and handed back when it is gone")
-	eq(ns.Mouse:GetHistory().asked, 0, "none of which FreeControl asked for")
+	eq(ns.Mouse:GetHistory().asked, 0, "none of which Gamepad Unlocked asked for")
 end)
 
 test("a pointer the game brings out in a fight gets its world clicks when the fight ends", function()
@@ -2010,19 +2001,19 @@ end)
 
 test("the click buttons can be changed and swapped, and a trigger is refused", function()
 	Load()
-	SlashCmdList.FREECONTROL("click left padlshoulder")
+	SlashCmdList.GAMEPADUNLOCKED("click left padlshoulder")
 	eq(M.cvars.GamePadCursorLeftClick, "PADLSHOULDER", "left click on the left bumper")
 	eq(M.cvars.GamePadEmulateCtrl, "none", "which therefore stops standing in for Ctrl")
 	truthy(Printed("Mouse clicks: LB is the left click and Right stick click is the right click"), "confirmed in words")
-	SlashCmdList.FREECONTROL("click right padlshoulder")
+	SlashCmdList.GAMEPADUNLOCKED("click right padlshoulder")
 	eq(ns.db.clickRight, "PADLSHOULDER", "choosing the other click's button")
 	eq(ns.db.clickLeft, "PADRSTICK", "swaps the two")
-	SlashCmdList.FREECONTROL("click left padrtrigger")
+	SlashCmdList.GAMEPADUNLOCKED("click left padrtrigger")
 	eq(ns.db.clickLeft, "PADRSTICK", "a trigger is refused")
 	truthy(Printed("RT is a trigger, so it cannot also be a mouse click"), "with the reason")
-	SlashCmdList.FREECONTROL("click left game")
+	SlashCmdList.GAMEPADUNLOCKED("click left game")
 	eq(M.cvars.GamePadCursorLeftClick, "PADRTRIGGER", "'game' gives that click back to the game")
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	eq(M.cvars.GamePadEmulateCtrl, "PADLSHOULDER", "and switching off puts the Ctrl stand-in back")
 end)
 
@@ -2030,18 +2021,18 @@ test("Y can be the left click instead: it clicks while the pointer is out and is
 	Load(NoMouseButton({ clickLeft = "PAD4" }))
 	ns.Options.Bind("PADPADDLE1", ns.Bindings.RELEASE_COMMAND)
 	eq(M.cvars.GamePadCursorLeftClick, "PAD4", "the game is told")
-	SlashCmdList.FREECONTROL("mouse")
+	SlashCmdList.GAMEPADUNLOCKED("mouse")
 	M.Advance(0.02)
 	eq(Binding("PAD4"), "cmd:CAMERAORSELECTORMOVE", "Y is the left mouse button while the pointer is out")
 	M.KeyDown("PADLTRIGGER")
 	eq(Binding("PAD4"), "cmd:CAMERAORSELECTORMOVE", "with a trigger held too")
 	M.KeyUp("PADLTRIGGER")
 	M.Tap("PADPADDLE1")
-	SlashCmdList.FREECONTROL("mouse")
+	SlashCmdList.GAMEPADUNLOCKED("mouse")
 	M.Advance(0.02)
 	eq(Binding("PAD4"), nil, "back to the player's own binding")
 	M.KeyDown("PADLTRIGGER")
-	eq(Binding("PAD4"), "click:FreeControlKey1_6", "and to its slot with a trigger held")
+	eq(Binding("PAD4"), "click:GamepadUnlockedKey1_6", "and to its slot with a trigger held")
 	M.KeyUp("PADLTRIGGER")
 end)
 
@@ -2054,12 +2045,12 @@ end)
 
 test("a button made a trigger later stops being a click button, and status says so", function()
 	Load()
-	SlashCmdList.FREECONTROL("key lt padlstick")
-	eq(Binding("PADLSTICK"), "click:FreeControlTrigger1", "the left stick click is the left trigger now")
+	SlashCmdList.GAMEPADUNLOCKED("key lt padlstick")
+	eq(Binding("PADLSTICK"), "click:GamepadUnlockedTrigger1", "the left stick click is the left trigger now")
 	eq(M.cvars.GamePadCursorLeftClick, "PADRTRIGGER", "so the left click goes back to the game")
 	truthy(Problem("PADLSTICK is a trigger, so it cannot also be the left mouse click"), "and status explains")
 	M.Tap("PAD4")
-	eq(Binding("PADLSTICK"), "click:FreeControlScroll1", "with the pointer out it is the wheel, as the left trigger is, and still no click button")
+	eq(Binding("PADLSTICK"), "click:GamepadUnlockedScroll1", "with the pointer out it is the wheel, as the left trigger is, and still no click button")
 	eq(Binding("PADRSTICK"), "cmd:TURNORACTION", "while the right click works as before")
 end)
 
@@ -2069,24 +2060,24 @@ test("two clicks saved on one button: the left keeps it", function()
 	eq(ns.db.clickRight, "game", "the right is left to the game")
 end)
 
-test("switching FreeControl off and on goes by where the pointer is at that moment", function()
+test("switching Gamepad Unlocked off and on goes by where the pointer is at that moment", function()
 	Load()
 	local lit = ns.Buttons.role[6].fc.lit
 	M.Tap("PAD4")
 	M.Advance(0.02)
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	eq(next(M.bindings), nil, "no bindings left while off")
 	eq(lit:GetAlpha(), 0, "nothing lit")
-	M.GameHidesPointer() -- the game puts the pointer away while FreeControl is off
+	M.GameHidesPointer() -- the game puts the pointer away while Gamepad Unlocked is off
 	M.Advance(0.02)
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	eq(Binding("PADLSTICK"), nil, "switched on with the pointer away: the stick clicks stay the player's own")
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	M.GameShowsPointer() -- and brings it out again
 	M.Advance(0.02)
-	eq(next(M.bindings), nil, "the pointer is the game's own business while FreeControl is off")
-	eq(lit:GetAlpha(), 0, "FreeControl does not even watch it then")
-	SlashCmdList.FREECONTROL("on")
+	eq(next(M.bindings), nil, "the pointer is the game's own business while Gamepad Unlocked is off")
+	eq(lit:GetAlpha(), 0, "Gamepad Unlocked does not even watch it then")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	eq(Binding("PADLSTICK"), "cmd:CAMERAORSELECTORMOVE", "switched on with the pointer out: the clicks are bound at once")
 	eq(lit:GetAlpha(), 1, "and the button is lit")
 end)
@@ -2096,21 +2087,21 @@ test("pointer speed scales the game's three cursor speed settings together, from
 	Load()
 	eq(M.cvars.GamePadCursorSpeedStart, "0.1", "left alone at 100%")
 	eq(M.cvars.GamePadCursorSpeedMax, "2", "including the player's own change")
-	SlashCmdList.FREECONTROL("pointer 150")
+	SlashCmdList.GAMEPADUNLOCKED("pointer 150")
 	eq(ns.db.cursorSpeed, 1.5, "saved")
 	eq(tonumber(M.cvars.GamePadCursorSpeedStart), 0.15, "start speed")
 	eq(tonumber(M.cvars.GamePadCursorSpeedAccel), 3, "acceleration")
 	eq(tonumber(M.cvars.GamePadCursorSpeedMax), 3, "top speed, from the player's 2")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Pointer speed: 150%%"), "status shows it")
-	SlashCmdList.FREECONTROL("pointer 50")
+	SlashCmdList.GAMEPADUNLOCKED("pointer 50")
 	eq(tonumber(M.cvars.GamePadCursorSpeedMax), 1, "worked out from the player's own value again, not from ours")
-	SlashCmdList.FREECONTROL("pointer 1000")
+	SlashCmdList.GAMEPADUNLOCKED("pointer 1000")
 	eq(ns.db.cursorSpeed, 3, "kept within range")
-	SlashCmdList.FREECONTROL("pointer 100")
+	SlashCmdList.GAMEPADUNLOCKED("pointer 100")
 	eq(M.cvars.GamePadCursorSpeedMax, "2", "100% hands the settings back")
 	eq(M.cvars.GamePadCursorSpeedStart, "0.1", "all of them")
-	SlashCmdList.FREECONTROL("pointer 200")
+	SlashCmdList.GAMEPADUNLOCKED("pointer 200")
 	eq(tonumber(M.cvars.GamePadCursorSpeedAccel), 4, "doubled")
 	M.Fire("PLAYER_LOGOUT")
 	eq(M.cvars.GamePadCursorSpeedAccel, "2", "and logging out puts the player's own back")
@@ -2128,9 +2119,9 @@ test("a client without the stick pointer is left alone", function()
 	eq(Binding("PAD4"), nil, "the mouse button is not bound to something that cannot work")
 	eq(M.cvars.GamePadCursorCentering, "0", "and nothing about the pointer is changed")
 	eq(ns.db.cvarApplied.GamePadCursorCentering, nil, "or even claimed")
-	SlashCmdList.FREECONTROL("mouse")
+	SlashCmdList.GAMEPADUNLOCKED("mouse")
 	truthy(Printed("This client has no controller mouse pointer"), "the command says so")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Mouse pointer: this client has no controller mouse pointer"), "and so does status")
 	ns.db.roles[6] = "pass"
 	ns.RequestRefresh()
@@ -2153,8 +2144,8 @@ end)
 
 test("status and the mouse button's tooltip say which buttons click", function()
 	Load()
-	SlashCmdList.FREECONTROL("status")
-	truthy(Printed("Mouse pointer: away%. Mouse button: Y %(PAD4%), bound right now to: CLICK FreeControlMouse:LeftButton%. Pointer speed: 100%%"), "state, button and what the button is bound to")
+	SlashCmdList.GAMEPADUNLOCKED("status")
+	truthy(Printed("Mouse pointer: away%. Mouse button: Y %(PAD4%), bound right now to: CLICK GamepadUnlockedMouse:LeftButton%. Pointer speed: 100%%"), "state, button and what the button is bound to")
 	truthy(Printed("Left click: PADLSTICK %(setting: PADLSTICK%), bound right now to: nothing"), "left click while away")
 	truthy(Printed("The game says: stick steers the pointer: no%. Controller steers the camera: no%. Using the controller: no%. Using the mouse: no"), "what the game itself reports")
 	truthy(Printed("Since login: mouse button pressed 0 times, pointer asked for 0 times, came out 0, needed a second request 0, never came 0%. Last: nothing yet"), "and what has happened so far")
@@ -2162,14 +2153,14 @@ test("status and the mouse button's tooltip say which buttons click", function()
 	M.printed = {}
 	M.Tap("PAD4")
 	M.Advance(0.02)
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Mouse pointer: out"), "out")
 	truthy(Printed("Right click: PADRSTICK %(setting: PADRSTICK%), bound right now to: TURNORACTION"), "right click while out")
 	truthy(Printed("The game says: stick steers the pointer: yes%. Controller steers the camera: no%. Using the controller: yes"), "the game's side of it")
 	truthy(Printed("mouse button pressed 1 times, pointer asked for 1 times, came out 1, needed a second request 0, never came 0%. Last: came out"), "and the count")
 	M.Tap("PAD4")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Last: put away"), "putting it away is the last thing that happened")
 	local role = ns.Buttons.role[6]
 	role:GetScript("OnEnter")(role)
@@ -2177,9 +2168,9 @@ test("status and the mouse button's tooltip say which buttons click", function()
 	truthy(GameTooltip.lines[3]:find("Press it to bring the mouse pointer out, and again to put it away%. The right stick moves the pointer; Left stick click is the left click and Right stick click is the right click"), "and which buttons click")
 end)
 
-test("status names the mouse button's own binding when FreeControl has none", function()
+test("status names the mouse button's own binding when Gamepad Unlocked has none", function()
 	Load(NoMouseButton())
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Mouse pointer: away%. Mouse button: none %(%-%), bound right now to: nothing"), "no button")
 end)
 
@@ -2198,7 +2189,7 @@ end
 
 test("mouse mode has a page of its own that explains it and names the button that brings the pointer out", function()
 	Load()
-	eq(M.subcategories[1].GetID(), "Mouse mode", "a page under FreeControl")
+	eq(M.subcategories[1].GetID(), "Mouse mode", "a page under Gamepad Unlocked")
 	local main = ns.Options.panel
 	Open(main)
 	truthy(PageSays(main, "^Mouse mode and other buttons$"), "the main page has its heading and its switch")
@@ -2212,7 +2203,7 @@ test("mouse mode has a page of its own that explains it and names the button tha
 	local panel = ns.Options.mousePanel
 	Open(panel)
 	truthy(PageSays(panel, "^Left click$") and PageSays(panel, "^Right click$") and PageSays(panel, "^Pointer speed$"), "the two click buttons and the pointer speed")
-	truthy(PageSays(panel, "Y brings the mouse pointer out and puts it away; jumping puts it away too%. FreeControl binds it: there is nothing to set up%. While the pointer is out, the right stick moves it and the two buttons below click"), "the explanation")
+	truthy(PageSays(panel, "Y brings the mouse pointer out and puts it away; jumping puts it away too%. Gamepad Unlocked binds it: there is nothing to set up%. While the pointer is out, the right stick moves it and the two buttons below click"), "the explanation")
 	ns.db.roles[6] = "pass"
 	ns.RequestRefresh()
 	truthy(PageSays(panel, "No button brings the mouse pointer out%. Click a no%-trigger button on the bar and choose \"Mouse pointer on / off\", or give a bumper or a paddle that job under Other buttons"), "and it says so when no button does")
@@ -2245,7 +2236,7 @@ end)
 
 test("tooltips name the button and what it does", function()
 	Load()
-	local empty = M.frames.FreeControlButton1_5
+	local empty = M.frames.GamepadUnlockedButton1_5
 	empty:GetScript("OnEnter")(empty)
 	eq(GameTooltip.lines[1], "LT + X", "empty slot is named")
 	M.actions[189] = { texture = "icon" }
@@ -2263,7 +2254,7 @@ end)
 test("labels follow the controller: PlayStation shapes and L2 / R2", function()
 	M.labelStyle = "Shapes"
 	Load()
-	truthy(M.frames.FreeControlButton1_5.fc.glyph:GetTexture():find("Glyph%-Square$"), "square on the left face button")
+	truthy(M.frames.GamepadUnlockedButton1_5.fc.glyph:GetTexture():find("Glyph%-Square$"), "square on the left face button")
 	truthy(ns.Bars.deco[1].labels[1].texture:GetTexture():find("Badge%-L2$"), "L2 badge")
 	eq(ns.Layout.GetButtonName(3, 8), "L2 + R2 + Cross", "button name")
 end)
@@ -2317,12 +2308,12 @@ end)
 
 test("status reports the stance slots and agrees with the client", function()
 	Load({ stanceSet = "rt" })
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("No stance or form bar is up right now"), "outside any stance")
 	truthy(Printed("Stances or forms the game lists: Stealth%."), "the forms the game lists for the class")
 	M.bonusbar = 3
 	M.RunDrivers()
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Stance bar 3 is up%. The bar is following stance bar 3$"), "what the game says and what the secure code went by")
 	truthy(Printed("Stance 3: its controller slots start at 281 %(the game says 281%)"), "the controller's stance slots")
 	truthy(Printed("Stance 3: its regular action bar slots start at 97 %(the game says 97%)"), "and the regular bar's")
@@ -2334,18 +2325,18 @@ test("status says which form the character is in, and flags a bar the secure cod
 	M.class = "DRUID"
 	Load()
 	M.ShapeshiftTo("Cat Form")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Stances or forms the game lists: Bear Form, Aquatic Form, Cat Form %(in it now%), Travel Form, Moonkin Form%."), "the list, with the one in use")
 	truthy(Printed("Stance bar 1 is up%. The bar is following stance bar 1$"), "both agree")
 	M.printed = {}
 	M.bonusbar = 3 -- the game says another bar is up, but the macro condition was never looked at again
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Stance bar 3 is up%. The bar is following stance bar 1.*these differ, please report it"), "a stance the bar did not follow is flagged")
 	M.printed = {}
 	M.bonusbar = 6
 	M.RunDrivers()
-	SlashCmdList.FREECONTROL("status")
-	truthy(Printed("FreeControl has slots for stance bars 1 to 5 only, please report this one"), "and so is a stance bar there are no slots for")
+	SlashCmdList.GAMEPADUNLOCKED("status")
+	truthy(Printed("Gamepad Unlocked has slots for stance bars 1 to 5 only, please report this one"), "and so is a stance bar there are no slots for")
 	eq(Slots(2), "193 194 195 196 197 198 199 200", "for which the buttons keep their plain slots")
 end)
 
@@ -2353,7 +2344,7 @@ test("a form with no bar of its own is listed, and changes nothing", function()
 	M.class = "DRUID"
 	Load()
 	M.ShapeshiftTo("Travel Form")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Travel Form %(in it now%)"), "status knows the form")
 	truthy(Printed("No stance or form bar is up right now"), "and that it brings no bar")
 	eq(Slots(1), "185 186 187 188 189 190 191 192", "the buttons stay as they are")
@@ -2363,14 +2354,14 @@ test("status says so when the game keeps a stance's slots somewhere else", funct
 	Load()
 	M.bonusbar = 2
 	C_ActionBar.GetBonusBarIndex = function() return 9 end -- a client that pages differently
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Stance 2: its regular action bar slots start at 85 %(the game says 97%).*these differ, please report it"), "flagged")
 	eq(Printed("controller slots start at 273 %(the game says 273%).*these differ"), false, "the line that agrees is not")
 end)
 
 test("reset puts the bar back", function()
 	Load({ point = { 300, 500 }, scale = 1.5 })
-	SlashCmdList.FREECONTROL("reset")
+	SlashCmdList.GAMEPADUNLOCKED("reset")
 	eq(ns.db.point[1], 0, "x")
 	eq(ns.db.point[2], 270, "y")
 	eq(ns.db.scale, 1, "scale")
@@ -2392,11 +2383,11 @@ test("drag and drop is free when the action bars are unlocked", function()
 	Load()
 	M.actions[185] = { texture = "icon" }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 185)
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	button:GetScript("OnDragStart")(button)
 	eq(M.picked[1], 185, "picked up without a modifier")
 	-- clicking a slot while holding something drops it there (UseAction places what is on the cursor)
-	M.Click(M.frames.FreeControlButton1_2, "LeftButton", false)
+	M.Click(M.frames.GamepadUnlockedButton1_2, "LeftButton", false)
 	eq(M.placed[1], 186, "dropped by clicking")
 	eq(Used(), "", "and nothing was cast")
 end)
@@ -2411,7 +2402,7 @@ test("a trigger that stands in for Shift is made a plain button, other buttons a
 	M.KeyUp("PADLTRIGGER")
 
 	-- move the left trigger onto the bumper: the two stand-ins swap
-	SlashCmdList.FREECONTROL("key lt PADLSHOULDER")
+	SlashCmdList.GAMEPADUNLOCKED("key lt PADLSHOULDER")
 	eq(M.cvars.GamePadEmulateShift, "PADLTRIGGER", "old trigger gets its stand-in back")
 	eq(M.cvars.GamePadEmulateCtrl, "none", "new trigger loses its own")
 	M.KeyDown("PADLSHOULDER")
@@ -2429,10 +2420,10 @@ test("the first login explains itself once", function()
 	truthy(Printed("Press a trigger"), "hint shown")
 	truthy(Printed("Y brings out a mouse pointer that the right stick steers; Left stick click is the left click"), "with the mouse button")
 	eq(Printed("New:"), false, "and not the note meant for older setups")
-	local saved = FreeControlCharacterDB
+	local saved = GamepadUnlockedCharacterDB
 	M.printed = {}
 	ns.db.roles[6] = "pass" -- a player who took the mouse button off the bar knows it is there
-	M.Fire("ADDON_LOADED", "FreeControl")
+	M.Fire("ADDON_LOADED", "GamepadUnlocked")
 	M.Fire("PLAYER_LOGIN")
 	eq(Printed("Press a trigger"), false, "not repeated")
 	eq(Printed("mouse pointer"), false, "none of it")
@@ -2447,20 +2438,20 @@ test("what is new is not announced while the Gamepad UI is on, and is kept for t
 	Load(OldSetup())
 	eq(Printed("New:"), false, "the Gamepad UI line is all there is")
 	eq(Printed("Druid"), false, "nothing about forms either")
-	eq(ns.db.roles[6], "cmd:FREECONTROL_TOGGLECURSOR", "the button is ready for when FreeControl is used again")
+	eq(ns.db.roles[6], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "the button is ready for when Gamepad Unlocked is used again")
 	M.gamepadUI = false
 	M.printed = {}
-	M.Fire("ADDON_LOADED", "FreeControl")
+	M.Fire("ADDON_LOADED", "GamepadUnlocked")
 	M.Fire("PLAYER_LOGIN")
-	truthy(Printed("New: Y is now the mouse button"), "said at the first login with FreeControl in use")
+	truthy(Printed("New: Y is now the mouse button"), "said at the first login with Gamepad Unlocked in use")
 	truthy(Printed("Druid: RT set, LT set and the D%-pad"), "with the Druid note")
 	M.printed = {}
-	M.Fire("ADDON_LOADED", "FreeControl")
+	M.Fire("ADDON_LOADED", "GamepadUnlocked")
 	M.Fire("PLAYER_LOGIN")
 	eq(#M.printed, 0, "and not after that")
 end)
 
-test("what is new is not announced while FreeControl is switched off", function()
+test("what is new is not announced while Gamepad Unlocked is switched off", function()
 	M.class = "DRUID"
 	Load(OldSetup({ enabled = false }))
 	eq(#M.printed, 0, "nothing at all is said")
@@ -2477,11 +2468,11 @@ end)
 test("a saved step that makes no sense is taken as not done", function()
 	Load(OldSetup({ mouseStep = "done" }))
 	eq(ns.db.mouseStep, 2, "worked out afresh")
-	eq(ns.db.roles[6], "cmd:FREECONTROL_TOGGLECURSOR", "and Y is given the job")
+	eq(ns.db.roles[6], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "and Y is given the job")
 end)
 
 test("a command button on the D-pad shows the whole of its icon, ring and all", function()
-	local roles = { "cmd:TARGETNEARESTENEMY", "action", "action", "action", "cmd:INTERACTTARGET", "cmd:FREECONTROL_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }
+	local roles = { "cmd:TARGETNEARESTENEMY", "action", "action", "action", "cmd:INTERACTTARGET", "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }
 	Load({ roles = roles })
 	local function Shown(frame)
 		local c = frame.fc.icon.calls.SetTexCoord
@@ -2489,17 +2480,17 @@ test("a command button on the D-pad shows the whole of its icon, ring and all", 
 	end
 	eq(Shown(ns.Buttons.role[1]), "0.00 1.00 0.00 1.00", "a square command button: nothing trimmed, or its ring would be cut")
 	eq(Shown(ns.Buttons.role[5]), "0.00 1.00 0.00 1.00", "a round one never was")
-	eq(Shown(M.frames.FreeControlButton0_2), "0.07 0.93 0.07 0.93", "a square action slot still trims the border spell icons come with")
+	eq(Shown(M.frames.GamepadUnlockedButton0_2), "0.07 0.93 0.07 0.93", "a square action slot still trims the border spell icons come with")
 end)
 
 test("a setup that was never logged into gets the mouse button without the note for older setups", function()
 	Load({ roles = { unpack(OLD_ROLES) } }) -- saved by 1.1 while the Gamepad UI was on: never introduced
-	eq(ns.db.roles[6], "cmd:FREECONTROL_TOGGLECURSOR", "Y is the mouse button")
+	eq(ns.db.roles[6], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "Y is the mouse button")
 	truthy(Printed("Press a trigger"), "the first-login lines")
 	truthy(Printed("Y brings out a mouse pointer"), "which cover the mouse button")
 	eq(Printed("New:"), false, "so the note is not needed")
 	M.printed = {}
-	M.Fire("ADDON_LOADED", "FreeControl")
+	M.Fire("ADDON_LOADED", "GamepadUnlocked")
 	M.Fire("PLAYER_LOGIN")
 	eq(Printed("New:"), false, "at the next login either")
 end)
@@ -2508,13 +2499,13 @@ test("the game refusing a call is kept for status, with which call it was", func
 	Load()
 	M.Fire("ADDON_ACTION_BLOCKED", "SomeOtherAddon", "CastSpellByName()")
 	eq(#ns.GetProblems(), 0, "another addon's trouble is not ours")
-	M.Fire("ADDON_ACTION_BLOCKED", "FreeControl", "SetGamePadCursorControl()")
-	M.Fire("ADDON_ACTION_FORBIDDEN", "FreeControl", "SetGamePadCursorControl()")
+	M.Fire("ADDON_ACTION_BLOCKED", "GamepadUnlocked", "SetGamePadCursorControl()")
+	M.Fire("ADDON_ACTION_FORBIDDEN", "GamepadUnlocked", "SetGamePadCursorControl()")
 	eq(#ns.GetProblems(), 1, "ours is kept")
 	eq(ns.GetProblems()[1].count, 2, "and counted")
-	truthy(Printed("Something went wrong inside FreeControl"), "said in chat the first time")
-	SlashCmdList.FREECONTROL("status")
-	truthy(Printed("2 time%(s%): The game refused to let FreeControl call SetGamePadCursorControl%(%)"), "and status names the call")
+	truthy(Printed("Something went wrong inside Gamepad Unlocked"), "said in chat the first time")
+	SlashCmdList.GAMEPADUNLOCKED("status")
+	truthy(Printed("2 time%(s%): The game refused to let Gamepad Unlocked call SetGamePadCursorControl%(%)"), "and status names the call")
 	eq(#M.luaErrors, 0, "it is not a Lua error, so nothing goes to the error handler")
 end)
 
@@ -2537,10 +2528,10 @@ test("a button glows while the game says its spell has procced, in a fight too",
 	Load()
 	Fill(185, { texture = "icon", spell = 5001 })
 	Fill(186, { texture = "icon", spell = 5002 })
-	local button, other = M.frames.FreeControlButton1_1, M.frames.FreeControlButton1_2
+	local button, other = M.frames.GamepadUnlockedButton1_1, M.frames.GamepadUnlockedButton1_2
 	eq(Glowing(button), false, "dark to begin with")
 	truthy(button.fc.proc:GetTexture():find("Square%-Proc$"), "the glow of a square button")
-	truthy(M.frames.FreeControlButton1_5.fc.proc:GetTexture():find("Round%-Proc$"), "and of a round one")
+	truthy(M.frames.GamepadUnlockedButton1_5.fc.proc:GetTexture():find("Round%-Proc$"), "and of a round one")
 	M.EnterCombat()
 	M.Proc(5001, true)
 	eq(Glowing(button), true, "glows when the game says so")
@@ -2556,7 +2547,7 @@ end)
 test("a procced spell dropped on a slot glows at once, and taking it away ends the glow", function()
 	Load()
 	M.overlayed[5001] = true
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	Fill(185, { texture = "icon", spell = 5001 })
 	eq(Glowing(button), true, "glows as soon as it is there")
 	Fill(185, { texture = "icon", spell = 5002 })
@@ -2573,28 +2564,28 @@ test("a macro that casts the spell glows, and an item never does", function()
 	Fill(186, { texture = "icon", item = 5001 })
 	Fill(187, { texture = "icon", macro = 5001 })
 	M.Proc(5001, true)
-	eq(Glowing(M.frames.FreeControlButton1_1), true, "the macro's spell")
-	eq(Glowing(M.frames.FreeControlButton1_2), false, "an item that happens to have the spell's number")
-	eq(Glowing(M.frames.FreeControlButton1_3), false, "nor a macro that happens to")
+	eq(Glowing(M.frames.GamepadUnlockedButton1_1), true, "the macro's spell")
+	eq(Glowing(M.frames.GamepadUnlockedButton1_2), false, "an item that happens to have the spell's number")
+	eq(Glowing(M.frames.GamepadUnlockedButton1_3), false, "nor a macro that happens to")
 end)
 
 test("the glow can be switched off, and status says what is glowing", function()
 	Load()
 	Fill(185, { texture = "icon", spell = 5001 })
 	M.Proc(5001, true)
-	local button = M.frames.FreeControlButton1_1
-	SlashCmdList.FREECONTROL("status")
+	local button = M.frames.GamepadUnlockedButton1_1
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Proc glow: yes %(the game's proc signal is there: yes%)%. Glowing right now: LT %+ D%-pad Left"), "status names the button")
-	SlashCmdList.FREECONTROL("glow off")
+	SlashCmdList.GAMEPADUNLOCKED("glow off")
 	eq(ns.db.procGlow, false, "saved")
 	eq(Glowing(button), false, "dark")
 	M.Proc(5001, false)
 	M.Proc(5001, true)
 	eq(Glowing(button), false, "and it stays dark")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Proc glow: no .*Glowing right now: nothing"), "status says so")
-	SlashCmdList.FREECONTROL("glow on")
+	SlashCmdList.GAMEPADUNLOCKED("glow on")
 	eq(Glowing(button), true, "switched on again, it picks up the proc that is still running")
 end)
 
@@ -2602,7 +2593,7 @@ test("on a client that seals what is in a slot, nothing glows in a fight and not
 	M.sealActionInfo = true
 	Load()
 	Fill(185, { texture = "icon", spell = 5001 })
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	M.EnterCombat()
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 185)
 	M.Proc(5001, true)
@@ -2617,8 +2608,8 @@ test("a client without the proc signal gets no glow from it, and no errors", fun
 	Load()
 	Fill(185, { texture = "icon", spell = 5001 })
 	M.Fire("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 5001)
-	eq(Glowing(M.frames.FreeControlButton1_1), false, "nothing to ask")
-	SlashCmdList.FREECONTROL("status")
+	eq(Glowing(M.frames.GamepadUnlockedButton1_1), false, "nothing to ask")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("the game's proc signal is there: no"), "and status says why")
 end)
 
@@ -2642,7 +2633,7 @@ test("an ability that comes free for a moment glows until the game takes it back
 	Load()
 	Reactive(185, "Overpower", 7384)
 	Reactive(186, "Eviscerate", 2098) -- unusable without combo points, but not one of these
-	local button, finisher = M.frames.FreeControlButton1_1, M.frames.FreeControlButton1_2
+	local button, finisher = M.frames.GamepadUnlockedButton1_1, M.frames.GamepadUnlockedButton1_2
 	eq(Glowing(button), false, "dark while it cannot be used")
 	M.EnterCombat()
 	ComeFree(185)
@@ -2660,7 +2651,7 @@ test("an ability that was usable when first seen does not glow: nothing has just
 	Load()
 	M.spellNames[7384] = "Overpower"
 	Fill(185, { texture = "icon", spell = 7384 })
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	eq(Glowing(button), false, "no glow at login")
 	M.Fire("ACTIONBAR_UPDATE_USABLE")
 	eq(Glowing(button), false, "nor at the next look")
@@ -2669,7 +2660,7 @@ end)
 test("an ability that comes free while there is no rage for it glows once there is", function()
 	Load()
 	Reactive(185, "Overpower", 7384)
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	M.actions[185].noMana = true -- free, but not enough rage: the game reports that instead
 	M.Fire("ACTIONBAR_UPDATE_USABLE")
 	eq(Glowing(button), false, "not while it still cannot be pressed")
@@ -2688,7 +2679,7 @@ end)
 test("the glow of an ability that came free ends by itself after twenty seconds", function()
 	Load()
 	Reactive(185, "Victory Rush", 34428)
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	ComeFree(185)
 	eq(Glowing(button), true, "glowing")
 	M.Advance(19)
@@ -2705,7 +2696,7 @@ end)
 test("a redraw in the middle of the moment does not end the glow, another spell in the slot does", function()
 	Load()
 	Reactive(185, "Riposte", 14251)
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	ComeFree(185)
 	M.Fire("SPELL_UPDATE_ICON")
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 0)
@@ -2720,7 +2711,7 @@ end)
 test("an ability that is always usable from stealth glows only when it comes free outside it", function()
 	Load()
 	Reactive(185, "Ambush", 8676)
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	M.stealthed = true
 	ComeFree(185)
 	eq(Glowing(button), false, "usable because of stealth: nothing to point out")
@@ -2734,7 +2725,7 @@ test("abilities that come free do not glow with the glow switched off", function
 	Load({ procGlow = false })
 	Reactive(185, "Overpower", 7384)
 	ComeFree(185)
-	eq(Glowing(M.frames.FreeControlButton1_1), false, "dark")
+	eq(Glowing(M.frames.GamepadUnlockedButton1_1), false, "dark")
 end)
 
 ---------------------------------------------------------------------------
@@ -2765,7 +2756,7 @@ test("a spell on the bar moves up when a new rank of it is learned", function()
 	truthy(Printed("Moved up to the newest rank on your bar: Fireball%."), "chat says so")
 	eq(Printed("The game does not keep"), false, "without the explanation meant for the first time")
 	eq(ns.Buttons:GetSlot(1, 1), 185, "the button still shows its slot")
-	eq(M.frames.FreeControlButton1_1.fc.spell, 102, "and has drawn what is in it now")
+	eq(M.frames.GamepadUnlockedButton1_1.fc.spell, 102, "and has drawn what is in it now")
 	M.Learn(103, "Fireball")
 	M.Advance(0.02)
 	eq(SpellIn(185), 103, "and again for the rank after that")
@@ -2773,7 +2764,7 @@ end)
 
 test("a slot whose spell the game changed without announcing the slot is redrawn when the spell book changes", function()
 	Mage()
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	eq(button.fc.spell, 101, "drawn as rank 1")
 	M.actions[185] = { texture = "icon two", spell = 102 } -- the game moved it up itself, and said nothing about the slot
 	M.book = { { spell = 101, name = "Fireball", low = true }, { spell = 102, name = "Fireball" }, { spell = 201, name = "Frost Nova" } }
@@ -2901,7 +2892,7 @@ test("a slot the game will not fill is reported once and not tried over and over
 	eq(#M.placed, drops, "and not tried again")
 	M.refusePlace = false
 	M.printed = {}
-	SlashCmdList.FREECONTROL("ranks")
+	SlashCmdList.GAMEPADUNLOCKED("ranks")
 	eq(SpellIn(185), 102, "asking for it by hand tries afresh")
 	truthy(Printed("Moved up to the newest rank on your bar: Fireball"), "and says so")
 end)
@@ -2954,7 +2945,7 @@ test("every page and the stance bars are looked after; the regular action bars a
 	eq(SpellIn(241), 102, "page 3")
 	eq(SpellIn(265), 102, "the first stance bar")
 	eq(SpellIn(304), 102, "the last slot of the last stance bar")
-	eq(SpellIn(5), 101, "a regular action bar slot is not FreeControl's to change")
+	eq(SpellIn(5), 101, "a regular action bar slot is not Gamepad Unlocked's to change")
 end)
 
 test("only spells are looked at: items, macros and empty slots are left as they are", function()
@@ -3007,30 +2998,30 @@ end)
 
 test("looking after ranks can be switched off, and asked for by hand", function()
 	Mage()
-	SlashCmdList.FREECONTROL("ranks off")
+	SlashCmdList.GAMEPADUNLOCKED("ranks off")
 	eq(ns.db.keepRanks, false, "saved")
 	M.Learn(102, "Fireball")
 	M.Advance(0.02)
 	eq(SpellIn(185), 101, "left alone")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Spell ranks: kept at the newest rank: no%. On a lower rank right now: Fireball%."), "status lists what is behind")
 	M.EnterCombat()
-	SlashCmdList.FREECONTROL("ranks")
+	SlashCmdList.GAMEPADUNLOCKED("ranks")
 	truthy(Printed("In combat; type it again when the fight is over"), "not in a fight")
 	M.LeaveCombat()
 	M.SetCursor("action")
-	SlashCmdList.FREECONTROL("ranks")
+	SlashCmdList.GAMEPADUNLOCKED("ranks")
 	truthy(Printed("Put down what is on the cursor first"), "nor with something on the cursor")
 	M.SetCursor(nil)
 	eq(SpellIn(185), 101, "nothing moved by either")
-	SlashCmdList.FREECONTROL("ranks")
+	SlashCmdList.GAMEPADUNLOCKED("ranks")
 	eq(SpellIn(185), 102, "by hand it moves up")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("ranks")
+	SlashCmdList.GAMEPADUNLOCKED("ranks")
 	truthy(Printed("Every spell on the controller's slots is at its newest rank"), "and a second time there is nothing to do")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("On a lower rank right now: none"), "as status agrees")
-	SlashCmdList.FREECONTROL("ranks on")
+	SlashCmdList.GAMEPADUNLOCKED("ranks on")
 	eq(ns.db.keepRanks, true, "switched on again")
 	M.Learn(103, "Fireball")
 	M.Advance(0.02)
@@ -3043,21 +3034,21 @@ test("asking for every rank by hand also moves a lower rank the player had chose
 	M.Advance(0.02)
 	Fill(187, { texture = "icon", spell = 101 })
 	M.Advance(0.02)
-	SlashCmdList.FREECONTROL("ranks")
+	SlashCmdList.GAMEPADUNLOCKED("ranks")
 	eq(SpellIn(187), 102, "that is what was asked for")
 end)
 
-test("with FreeControl switched off no slot is touched", function()
+test("with Gamepad Unlocked switched off no slot is touched", function()
 	Mage()
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	M.Learn(102, "Fireball")
 	M.Advance(0.02)
 	eq(SpellIn(185), 101, "off: left alone")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("ranks")
-	truthy(Printed("FreeControl is switched off or idle"), "and the command says why")
+	SlashCmdList.GAMEPADUNLOCKED("ranks")
+	truthy(Printed("Gamepad Unlocked is switched off or idle"), "and the command says why")
 	eq(SpellIn(185), 101, "without doing anything")
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	M.Advance(0.02)
 	eq(SpellIn(185), 102, "switched on again, it catches up")
 end)
@@ -3069,9 +3060,9 @@ test("a client whose spell book does not tell lower ranks apart is left alone, a
 	Load()
 	M.Advance(0.02)
 	eq(SpellIn(185), 101, "nothing is moved")
-	SlashCmdList.FREECONTROL("ranks")
+	SlashCmdList.GAMEPADUNLOCKED("ranks")
 	truthy(Printed("This client's spell book does not say which spells are lower ranks"), "the command says why")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Spell ranks: this client's spell book does not say which spells are lower ranks"), "and so does status")
 end)
 
@@ -3082,7 +3073,7 @@ test("with the regular action bars as the slots there is nothing of the controll
 	Load()
 	M.Advance(0.02)
 	eq(SpellIn(61), 101, "the game looks after those itself")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Spell ranks: no controller slots to look after"), "status says so")
 end)
 
@@ -3127,7 +3118,7 @@ end
 local function KeySlots(set)
 	local out = {}
 	for index = 1, 8 do
-		local key = M.frames[("FreeControlKey%d_%d"):format(set, index)]
+		local key = M.frames[("GamepadUnlockedKey%d_%d"):format(set, index)]
 		out[index] = key:IsShown() and tostring(key:GetAttribute("action")) or "-"
 	end
 	return table.concat(out, " ")
@@ -3139,7 +3130,7 @@ end
 
 test("the arrows in the middle of the bar turn the page, round and round", function()
 	Load()
-	local next, prev = M.frames.FreeControlPageNext, M.frames.FreeControlPagePrev
+	local next, prev = M.frames.GamepadUnlockedPageNext, M.frames.GamepadUnlockedPagePrev
 	truthy(next:IsVisible() and prev:IsVisible(), "both arrows are on the bar")
 	truthy(ns.Bars.pager:IsVisible(), "and the number between them")
 	eq(PageNumber(), 1, "which is the page being shown")
@@ -3163,7 +3154,7 @@ end)
 
 test("a click turns one page, on the way down", function()
 	Load()
-	local next = M.frames.FreeControlPageNext
+	local next = M.frames.GamepadUnlockedPageNext
 	M.Click(next, "LeftButton", true)
 	eq(ns.db.page, 2, "at once, on the press")
 	M.Click(next, "LeftButton", false)
@@ -3171,14 +3162,14 @@ test("a click turns one page, on the way down", function()
 end)
 
 test("a button bound to a page arrow turns the page in the middle of a fight", function()
-	M.userBindings = { PADRSHOULDER = "CLICK FreeControlPageNext:LeftButton", PADLSHOULDER = "CLICK FreeControlPagePrev:LeftButton" }
+	M.userBindings = { PADRSHOULDER = "CLICK GamepadUnlockedPageNext:LeftButton", PADLSHOULDER = "CLICK GamepadUnlockedPagePrev:LeftButton" }
 	Load()
 	M.actions[214] = { texture = "page two" }
 	M.EnterCombat()
 	M.Tap("PADRSHOULDER")
 	ShowsPage(2, "in combat")
 	eq(PageNumber(), 2, "the number too")
-	eq(M.frames.FreeControlButton1_2.fc.icon:GetTexture(), "page two", "the buttons draw the new page's actions at once")
+	eq(M.frames.GamepadUnlockedButton1_2.fc.icon:GetTexture(), "page two", "the buttons draw the new page's actions at once")
 	M.KeyDown("PADLTRIGGER")
 	M.Tap("PADDUP")
 	M.KeyUp("PADLTRIGGER")
@@ -3195,10 +3186,10 @@ test("the page shown at logout is the page shown at the next login", function()
 	Load({ page = 3 })
 	ShowsPage(3, "saved page")
 	eq(PageNumber(), 3, "the number")
-	eq(M.frames.FreeControlHeader:GetAttribute("fc-page"), 3, "the secure header starts from it")
+	eq(M.frames.GamepadUnlockedHeader:GetAttribute("fc-page"), 3, "the secure header starts from it")
 end)
 
-test("the settings page and /fc page turn the page as well, and follow the arrows", function()
+test("the settings page and /gpu page turn the page as well, and follow the arrows", function()
 	Load()
 	Open(ns.Options.panel)
 	local button
@@ -3206,14 +3197,14 @@ test("the settings page and /fc page turn the page as well, and follow the arrow
 		if frame:GetText() == "Page 1" then button = frame end
 	end
 	truthy(button, "the page choice on the settings page")
-	SlashCmdList.FREECONTROL("page 3")
-	ShowsPage(3, "/fc page 3")
+	SlashCmdList.GAMEPADUNLOCKED("page 3")
+	ShowsPage(3, "/gpu page 3")
 	eq(button:GetText(), "Page 3", "the settings page shows it")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(button:GetText(), "Page 1", "and follows the arrows while it is open")
 	button:GetScript("OnClick")(button)
 	ShowsPage(2, "its own button steps on")
-	SlashCmdList.FREECONTROL("page 4")
+	SlashCmdList.GAMEPADUNLOCKED("page 4")
 	eq(ns.db.page, 2, "there is no page 4")
 end)
 
@@ -3221,11 +3212,11 @@ test("turned in a fight from the settings, the page waits; the arrows do not hav
 	Load()
 	M.EnterCombat()
 	M.printed = {}
-	SlashCmdList.FREECONTROL("page 2")
+	SlashCmdList.GAMEPADUNLOCKED("page 2")
 	truthy(Printed("In combat"), "ordinary code may not touch the buttons in a fight, and says so")
 	ShowsPage(1, "still page 1")
-	M.MouseClick(M.frames.FreeControlPageNext)
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	ShowsPage(3, "the arrows are secure code")
 	M.LeaveCombat()
 	ShowsPage(3, "and what they chose stands when the fight ends: the page asked for earlier is not forced on top")
@@ -3234,32 +3225,32 @@ end)
 test("with the regular action bars as the slots there is one page, and no arrows", function()
 	Load({ slotSource = "bars", page = 2 })
 	eq(ns.Layout.GetPageCount(), 1, "one page")
-	eq(M.frames.FreeControlPageNext:IsShown(), false, "no arrow up")
-	eq(M.frames.FreeControlPagePrev:IsShown(), false, "no arrow down")
+	eq(M.frames.GamepadUnlockedPageNext:IsShown(), false, "no arrow up")
+	eq(M.frames.GamepadUnlockedPagePrev:IsShown(), false, "no arrow down")
 	eq(ns.Bars.pager:IsShown(), false, "no number")
 	eq(Slots(1), "61 62 63 64 65 66 67 68", "the bars' own slots")
-	M.userBindings = { PADRSHOULDER = "CLICK FreeControlPageNext:LeftButton" }
+	M.userBindings = { PADRSHOULDER = "CLICK GamepadUnlockedPageNext:LeftButton" }
 	M.Tap("PADRSHOULDER")
 	eq(Slots(1), "61 62 63 64 65 66 67 68", "a button bound to an arrow does nothing")
 	eq(ns.db.page, 2, "and the page saved for the controller's slots is kept")
-	SlashCmdList.FREECONTROL("slots gamepad")
+	SlashCmdList.GAMEPADUNLOCKED("slots gamepad")
 	ShowsPage(2, "it is back when they are")
-	truthy(M.frames.FreeControlPageNext:IsShown(), "with the arrows")
+	truthy(M.frames.GamepadUnlockedPageNext:IsShown(), "with the arrows")
 end)
 
 test("switched off, a button bound to a page arrow does nothing", function()
-	M.userBindings = { PADRSHOULDER = "CLICK FreeControlPageNext:LeftButton" }
+	M.userBindings = { PADRSHOULDER = "CLICK GamepadUnlockedPageNext:LeftButton" }
 	Load()
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	M.Tap("PADRSHOULDER")
 	eq(ns.db.page, 1, "the page is not turned behind the player's back")
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	M.Tap("PADRSHOULDER")
 	ShowsPage(2, "on again, it works again")
 end)
 
 test("a face button made a slot has a slot of its own on every page, shared with no other button", function()
-	Load({ roles = { "action", "action", "action", "action", "action", "cmd:FREECONTROL_TOGGLECURSOR", "action", "cmd:JUMP" }, mouseStep = 2 })
+	Load({ roles = { "action", "action", "action", "action", "action", "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "action", "cmd:JUMP" }, mouseStep = 2 })
 	local borrowed = { "13 - 15 -", "17 - 19 -", "21 - 23 -" } -- the main action bar's second page, four to a page
 	for page = 1, 3 do
 		eq(Slots(0), PAGE[page][0]:sub(1, 15) .. " " .. borrowed[page], "page " .. page .. ": the D-pad is the page's own, and so are the face slots")
@@ -3273,7 +3264,7 @@ test("a face button made a slot has a slot of its own on every page, shared with
 				end
 			end
 		end
-		M.MouseClick(M.frames.FreeControlPageNext)
+		M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	end
 end)
 
@@ -3296,10 +3287,10 @@ test("turning the page keeps the range checks in step: one for each slot on show
 	end
 	Check("at login")
 	for turn = 1, 7 do
-		M.MouseClick(turn % 3 == 0 and M.frames.FreeControlPagePrev or M.frames.FreeControlPageNext)
+		M.MouseClick(turn % 3 == 0 and M.frames.GamepadUnlockedPagePrev or M.frames.GamepadUnlockedPageNext)
 		Check("after turn " .. turn)
 	end
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	for slot, count in pairs(M.rangeRefs) do eq(count, 0, "switched off, nothing is watched: slot " .. slot) end
 end)
 
@@ -3308,24 +3299,24 @@ test("a cooldown and a proc on another page show the moment that page is turned 
 	M.actions[213] = { texture = "frost", spell = 116, cooldown = { M.now, 8 } }
 	M.spellNames[116] = "Frostbolt"
 	M.overlayed[116] = true
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	eq(button.fc.cooldown.__cooldown, nil, "nothing on page 1")
 	M.EnterCombat()
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	truthy(button.fc.cooldown.__cooldown, "the sweep is there on page 2")
 	eq(button.fc.proc:GetAlpha(), 1, "and the glow")
-	M.MouseClick(M.frames.FreeControlPagePrev)
+	M.MouseClick(M.frames.GamepadUnlockedPagePrev)
 	eq(button.fc.cooldown.__cooldown, nil, "gone again on page 1")
 	eq(button.fc.proc:GetAlpha(), 0, "with the glow")
 	M.LeaveCombat()
 end)
 
 test("a button held while the page turns is let go by the button it was pressed on", function()
-	M.userBindings = { PADRSHOULDER = "CLICK FreeControlPageNext:LeftButton" }
+	M.userBindings = { PADRSHOULDER = "CLICK GamepadUnlockedPageNext:LeftButton" }
 	Load()
 	M.actions[182] = { texture = "one" }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 182)
-	local fc = M.frames.FreeControlButton0_2.fc
+	local fc = M.frames.GamepadUnlockedButton0_2.fc
 	M.KeyDown("PADDUP")
 	eq(fc.pressShade:GetAlpha(), 1, "held")
 	M.Tap("PADRSHOULDER")
@@ -3337,20 +3328,20 @@ end)
 
 test("the arrows say what they do and which button does it", function()
 	Load()
-	local next = M.frames.FreeControlPageNext
+	local next = M.frames.GamepadUnlockedPageNext
 	next:GetScript("OnEnter")(next)
 	eq(GameTooltip.lines[1], "Next page", "title")
 	truthy(GameTooltip.lines[2]:find("Page 1 of 3"), "where the bar is")
 	truthy(GameTooltip.lines[3]:find("No button does this yet.*Other buttons"), "and where to give it a button")
-	M.userBindings = { PADRSHOULDER = "CLICK FreeControlPageNext:LeftButton" }
+	M.userBindings = { PADRSHOULDER = "CLICK GamepadUnlockedPageNext:LeftButton" }
 	next:GetScript("OnEnter")(next)
 	truthy(GameTooltip.lines[3]:find("^RB does this"), "or the button that has the job, by the name printed on it")
-	local prev = M.frames.FreeControlPagePrev
+	local prev = M.frames.GamepadUnlockedPagePrev
 	prev:GetScript("OnEnter")(prev)
 	eq(GameTooltip.lines[1], "Previous page", "the other arrow")
 	prev:GetScript("OnLeave")(prev)
 	eq(GameTooltip.owner, nil, "tooltip put away")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Page buttons: next page is on PADRSHOULDER, previous page on no button"), "status lists them too")
 end)
 
@@ -3362,14 +3353,14 @@ test("a stance changes the buttons on its own page only; the other pages are the
 	M.EnterCombat()
 	M.ShapeshiftTo("Stealth")
 	eq(Slots(2), "265 266 267 268 269 270 271 272", "page 1, in stealth: the right set changes")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	ShowsPage(2, "page 2 in stealth is page 2")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	ShowsPage(3, "page 3 in stealth is page 3")
 	M.ShapeshiftTo(nil)
 	ShowsPage(3, "and out of it")
 	M.ShapeshiftTo("Stealth")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slots(2), "265 266 267 268 269 270 271 272", "back on page 1, the stance set is there again")
 	eq(KeySlots(2), "265 266 267 268 269 270 271 272", "for the keys as well")
 	M.LeaveCombat()
@@ -3381,17 +3372,17 @@ test("the stance page is the one the Gamepad options put the stance bar on", fun
 	eq(ns.Layout.GetStancePage(), 2, "page 2")
 	M.ShapeshiftTo("Stealth")
 	ShowsPage(1, "page 1 is left alone")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slots(1), "265 266 267 268 269 270 271 272", "on page 2 the left set changes")
 	eq(Slots(2), PAGE[2][2], "and the right set does not")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Changes with your stance or form %(setting: auto%): LT set, on page 2"), "status says where")
 	M.cvars.GamepadStanceBarOverride = "9" -- page 3, top bar: no set there can change
 	ns.RequestRefresh()
 	eq(Slots(1), PAGE[2][1], "a stance bar on the top bar means nothing changes")
-	SlashCmdList.FREECONTROL("stance rt")
+	SlashCmdList.GAMEPADUNLOCKED("stance rt")
 	eq(ns.Layout.GetStancePage(), 3, "a set picked by hand changes on the page the option names")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slots(2), "265 266 267 268 269 270 271 272", "there it is")
 end)
 
@@ -3404,11 +3395,11 @@ test("a Druid's pages: the first follows the form, the other two never do", func
 	eq(Slots(1), "73 74 75 76 77 78 79 80", "left set")
 	eq(Slots(0), "81 82 83 84 - - - -", "D-pad")
 	eq(Slots(3), PAGE[1][3], "the both-triggers set stays")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	ShowsPage(2, "page 2 in Cat")
 	M.ShapeshiftTo("Bear Form")
 	ShowsPage(2, "page 2 in Bear")
-	M.MouseClick(M.frames.FreeControlPagePrev)
+	M.MouseClick(M.frames.GamepadUnlockedPagePrev)
 	eq(Slots(2), "281 282 283 284 285 286 287 288", "page 1 in Bear: right set")
 	eq(Slots(1), "97 98 99 100 101 102 103 104", "left set")
 	eq(Slots(0), "105 106 107 108 - - - -", "D-pad")
@@ -3438,7 +3429,7 @@ test("what is dropped on a button in a form stays in that form", function()
 	M.lockActionBars = false
 	Load()
 	M.ShapeshiftTo("Cat Form")
-	local button = M.frames.FreeControlButton1_1
+	local button = M.frames.GamepadUnlockedButton1_1
 	M.SetCursor({ kind = "spell", spell = 1082 })
 	button:GetScript("OnReceiveDrag")(button)
 	eq(M.placed[#M.placed], 73, "dropped into the Cat slot the button shows")
@@ -3477,7 +3468,7 @@ test("a shapeshift where it is safe, or an ordinary spell where it is not, is no
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 201)
 	M.actions[193] = { texture = "wrath", spell = 5176 } -- not a form, on a button that changes
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 193)
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	M.actions[221] = { texture = "cat", spell = 768 } -- on page 2, which no form changes
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 221)
 	eq(#M.printed, 0, "nothing said")
@@ -3565,8 +3556,8 @@ test("every class, every stance setting, every page, every form: each button sho
 		local seen = {}
 		for set = 0, 3 do
 			for index = 1, 8 do
-				local button = M.frames[("FreeControlButton%d_%d"):format(set, index)]
-				local key = M.frames[("FreeControlKey%d_%d"):format(set, index)]
+				local button = M.frames[("GamepadUnlockedButton%d_%d"):format(set, index)]
+				local key = M.frames[("GamepadUnlockedKey%d_%d"):format(set, index)]
 				local slot = expected[set][index]
 				local where = ("%s, button %d/%d"):format(what, set, index)
 				eq(ns.Buttons:GetSlot(set, index), slot, where .. ": the picture")
@@ -3605,7 +3596,7 @@ test("every class, every stance setting, every page, every form: each button sho
 						end
 						M.Shapeshift(0)
 						CheckState(variant, choice, option, label .. ", out of every form again")
-						M.MouseClick(M.frames.FreeControlPageNext)
+						M.MouseClick(M.frames.GamepadUnlockedPageNext)
 					end
 					if round == 2 then M.LeaveCombat() end
 				end
@@ -3690,10 +3681,10 @@ test("switched off in a form and on again, the bar comes back in that form", fun
 	M.class = "DRUID"
 	Load()
 	M.ShapeshiftTo("Bear Form")
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	eq(#M.drivers, 0, "no driver is left running while it is off")
 	M.ShapeshiftTo("Cat Form")
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	eq(Slots(1), "73 74 75 76 77 78 79 80", "the form the character is in now")
 	eq(KeySlots(1), "73 74 75 76 77 78 79 80", "keys too")
 end)
@@ -3702,10 +3693,10 @@ test("one driver follows the stance for the whole bar, and none is left when not
 	M.class = "DRUID"
 	Load()
 	eq(#StanceDrivers(), 1, "one driver, on the secure header")
-	eq(StanceDrivers()[1].frame, M.frames.FreeControlHeader, "that frame")
+	eq(StanceDrivers()[1].frame, M.frames.GamepadUnlockedHeader, "that frame")
 	eq(StanceDrivers()[1].values, "[bonusbar:1] 1; [bonusbar:2] 2; [bonusbar:3] 3; [bonusbar:4] 4; [bonusbar:5] 5; 0", "asking which stance bar is up")
 	M.ShapeshiftTo("Cat Form")
-	SlashCmdList.FREECONTROL("stance none")
+	SlashCmdList.GAMEPADUNLOCKED("stance none")
 	eq(#StanceDrivers(), 0, "none with nothing to change")
 	ShowsPage(1, "and the buttons are back on their plain slots, form or no form")
 	M.ShapeshiftTo("Bear Form")
@@ -3723,7 +3714,7 @@ test("the stance sets choice says what it comes to on this character", function(
 	truthy(GameTooltip.lines[2]:find("On this character: RT set, LT set and the D%-pad, on page 1%.$"), "a Druid on automatic")
 	truthy(GameTooltip.lines[2]:find("They change on one page only"), "with the rule about pages")
 	eq(GameTooltip.lines[2]:find("regular action bars as the slots"), nil, "and not a word about a setup the player is not using")
-	SlashCmdList.FREECONTROL("slots bars")
+	SlashCmdList.GAMEPADUNLOCKED("slots bars")
 	button:GetScript("OnEnter")(button)
 	truthy(GameTooltip.lines[2]:find("With the regular action bars as the slots, nothing changes until you tick a layout"), "and why nothing does with the regular bars")
 	truthy(GameTooltip.lines[2]:find("On this character: nothing%.$"), "said plainly")
@@ -3800,7 +3791,7 @@ test("form layouts accept independent commands on all eight main buttons", funct
 		truthy(ns.Buttons.role[index]:IsShown(), "command visible")
 	end
 	M.ShapeshiftTo("Cat Form")
-	eq(Binding("PAD1"), "click:FreeControlKey0_8", "Cat still has its action")
+	eq(Binding("PAD1"), "click:GamepadUnlockedKey0_8", "Cat still has its action")
 	M.ShapeshiftTo(nil)
 	eq(Binding("PAD1"), "cmd:JUMP", "caster command restored")
 	M.LeaveCombat()
@@ -3852,16 +3843,16 @@ test("the layer selector assigns commands to all eight buttons independently", f
 end)
 
 test("mouse pointer commands on a trigger layer follow mouse mode", function()
-	Load({ layerRoles = { [2] = { [1] = "cmd:FREECONTROL_TOGGLECURSOR" } } })
+	Load({ layerRoles = { [2] = { [1] = "cmd:GAMEPADUNLOCKED_TOGGLECURSOR" } } })
 	M.Tap("PADRTRIGGER")
 	eq(ns.Mouse:GetBarButtonName(), "RT + D-pad Left", "the active layer's pointer button is named")
-	eq(Binding("PADDLEFT"), "click:FreeControlMouse", "the slot toggles the pointer")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedMouse", "the slot toggles the pointer")
 	M.Tap("PADDLEFT")
 	truthy(M.PointerVisible(), "the command opens the pointer")
 	ns.SetMouseMode(false)
-	eq(Binding("PADDLEFT"), "click:FreeControlKey2_1", "disabling mouse mode restores the slot")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedKey2_1", "disabling mouse mode restores the slot")
 	ns.SetMouseMode(true)
-	eq(Binding("PADDLEFT"), "click:FreeControlMouse", "reenabling mouse mode restores the command")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedMouse", "reenabling mouse mode restores the command")
 end)
 
 -- The rows of the Other buttons page: [name printed on the row] = the button showing its job.
@@ -3895,7 +3886,7 @@ end
 test("the Other buttons page lists the controller's ordinary buttons with what each one does", function()
 	M.userBindings = { PADRSHOULDER = "TARGETNEARESTENEMY", PADFORWARD = "TOGGLEGAMEMENU", PADBACK = "SOMETHINGELSE" }
 	Load()
-	eq(M.subcategories[2].GetID(), "Other buttons", "a page of its own under FreeControl")
+	eq(M.subcategories[2].GetID(), "Other buttons", "a page of its own under Gamepad Unlocked")
 	eq(M.subcategories[2].parent, M.category, "in the game's list of addon settings")
 	local rows, order = ButtonRows()
 	eq(table.concat(order, ", "), "LB, RB, Left stick click, Right stick click, Back, Start, Paddle 1, Paddle 2, Paddle 3, Paddle 4", "ten standard buttons")
@@ -3915,12 +3906,12 @@ test("picking a job gives the button a key binding of the player's own, and save
 	row:GetScript("OnClick")(row)
 	eq(Selected(menus.last), "Nothing", "the menu marks what the button does now")
 	M.printed = {}
-	Pick(menus.last, "FreeControl: next page")
-	eq(M.userBindings.PADRSHOULDER, "CLICK FreeControlPageNext:LeftButton", "bound")
+	Pick(menus.last, "Gamepad Unlocked: next page")
+	eq(M.userBindings.PADRSHOULDER, "CLICK GamepadUnlockedPageNext:LeftButton", "bound")
 	eq(M.savedBindings[#M.savedBindings], 2, "and saved for this character")
-	truthy(Printed("RB now does this: FreeControl: next page%."), "chat says what happened")
-	eq(row:GetText(), "FreeControl: next page", "the row shows it")
-	eq(Selected(menus.last), "FreeControl: next page", "and so does the menu")
+	truthy(Printed("RB now does this: Gamepad Unlocked: next page%."), "chat says what happened")
+	eq(row:GetText(), "Gamepad Unlocked: next page", "the row shows it")
+	eq(Selected(menus.last), "Gamepad Unlocked: next page", "and so does the menu")
 	M.EnterCombat()
 	M.Tap("PADRSHOULDER")
 	eq(ns.db.page, 2, "the button turns the page, in a fight")
@@ -3942,7 +3933,7 @@ test("special buttons offer the same jobs as Other buttons", function()
 	ns.Options:OpenRoleMenu(ns.Buttons.action[2][1], 1, 2)
 	local roles = {}
 	for _, item in ipairs(menus.last.items) do roles[item.text] = true end
-	local labels = { ["FreeControl: next page"] = "Next page", ["FreeControl: previous page"] = "Previous page" }
+	local labels = { ["Gamepad Unlocked: next page"] = "Next page", ["Gamepad Unlocked: previous page"] = "Previous page" }
 	for _, item in ipairs(otherJobs) do
 		truthy(roles[labels[item.text] or item.text], "special button offers " .. item.text)
 	end
@@ -3961,7 +3952,7 @@ test("special buttons offer the same jobs as Other buttons", function()
 	M.EnterCombat()
 	M.Tap("PADRTRIGGER")
 	eq(Binding("PADDLEFT"), "cmd:TOGGLEPINGLISTENER", "Ping uses the game's binding")
-	eq(Binding("PADDDOWN"), "click:FreeControlNoAction", "nothing masks the WoW binding on this layer")
+	eq(Binding("PADDDOWN"), "click:GamepadUnlockedNoAction", "nothing masks the WoW binding on this layer")
 	eq(GetBindingAction("PADDDOWN"), "JUMP", "WoW's own binding is preserved")
 	M.Tap("PADDUP")
 	eq(ns.Bindings:GetActiveSet(), 0, "the release command returns to Main in combat")
@@ -3975,16 +3966,16 @@ test("the list of jobs: the pages, the mouse pointer, the game's common commands
 	rows["Paddle 2"]:GetScript("OnClick")(rows["Paddle 2"])
 	local labels = {}
 	for index, item in ipairs(menus.last.items) do labels[index] = item.text end
-	eq(table.concat(labels, " | "), "Nothing | FreeControl: next page | FreeControl: previous page | Return to main layer | Interact (loot, talk, use) | Jump | Cancel / game menu | Target nearest enemy | Target previous enemy | Target nearest friend | Target yourself | Start attacking | Auto-run | Mouse pointer on / off | World map | Bags | Stance or form: Stealth | Target your target's target | Target party member 1 | Target party member 2 | Target party member 3 | Target party member 4 | Target next party member | Target previous party member | Target first party member | Target last party member | Ping (hold for the wheel) | Character | Spellbook | Talents | Quest log | Friends and guild | Dismount | Sit or stand | Chat keyboard | Quick phrases | Invite target | Ask to join target's group | Invite target, or ask to join | Leave party | Target's menu (inspect, mark, ...) | Accept group invite or request | Loot roll: Need | Loot roll: Greed | Loot roll: Pass | Something else...", "in this order, with the character's own stances among them")
+	eq(table.concat(labels, " | "), "Nothing | Gamepad Unlocked: next page | Gamepad Unlocked: previous page | Return to main layer | Interact (loot, talk, use) | Jump | Cancel / game menu | Target nearest enemy | Target previous enemy | Target nearest friend | Target yourself | Start attacking | Auto-run | Mouse pointer on / off | World map | Bags | Stance or form: Stealth | Target your target's target | Target party member 1 | Target party member 2 | Target party member 3 | Target party member 4 | Target next party member | Target previous party member | Target first party member | Target last party member | Ping (hold for the wheel) | Character | Spellbook | Talents | Quest log | Friends and guild | Dismount | Sit or stand | Chat keyboard | Quick phrases | Gamepad Unlocked settings | Invite target | Ask to join target's group | Invite target, or ask to join | Leave party | Target's menu (inspect, mark, ...) | Accept group invite or request | Loot roll: Need | Loot roll: Greed | Loot roll: Pass | Wheel 1: Party | Wheel 2: Loot and group | Wheel 3 | Wheel 4 | Wheel 5 | Wheel 6 | Something else...", "in this order, with the character's own stances among them")
 	eq(menus.last.items[#menus.last.items].plain, true, "the last is something to do, not a job to have")
 	Pick(menus.last, "Mouse pointer on / off")
-	eq(M.userBindings.PADPADDLE2, "CLICK FreeControlMouse:LeftButton", "the mouse button can go on any button")
+	eq(M.userBindings.PADPADDLE2, "CLICK GamepadUnlockedMouse:LeftButton", "the mouse button can go on any button")
 	M.Tap("PADPADDLE2")
 	eq(M.PointerVisible(), true, "and brings the pointer out from there")
 	rows["Paddle 2"]:GetScript("OnClick")(rows["Paddle 2"])
 	Pick(menus.last, "Something else...")
 	eq(M.opened[#M.opened], "Keybindings", "Something else opens the game's Key Bindings screen")
-	eq(M.userBindings.PADPADDLE2, "CLICK FreeControlMouse:LeftButton", "and leaves the button as it was")
+	eq(M.userBindings.PADPADDLE2, "CLICK GamepadUnlockedMouse:LeftButton", "and leaves the button as it was")
 end)
 
 test("a client with no stick pointer is not offered the mouse pointer as a job", function()
@@ -4012,18 +4003,18 @@ test("the left bumper stops being the Ctrl key when it is given a job, and is Ct
 	row:GetScript("OnClick")(row)
 	eq(Selected(menus.last), "Stand in for the Ctrl key", "that is what it does now")
 	M.printed = {}
-	Pick(menus.last, "FreeControl: previous page")
+	Pick(menus.last, "Gamepad Unlocked: previous page")
 	eq(M.cvars.GamePadEmulateCtrl, "none", "with a job it is a plain button")
 	eq(ns.db.cvarBackup.GamePadEmulateCtrl, "PADLSHOULDER", "and the player's own setting is kept for later")
-	truthy(Printed("LB now does this: FreeControl: previous page%. It no longer stands in for the Ctrl key while FreeControl is active%."), "chat says both")
-	eq(row:GetText(), "FreeControl: previous page", "the row shows the job")
+	truthy(Printed("LB now does this: Gamepad Unlocked: previous page%. It no longer stands in for the Ctrl key while Gamepad Unlocked is active%."), "chat says both")
+	eq(row:GetText(), "Gamepad Unlocked: previous page", "the row shows the job")
 	M.Tap("PADLSHOULDER")
 	eq(ns.db.page, 3, "and the bumper turns the page")
 	row:GetScript("OnEnter")(row)
 	eq(GameTooltip.lines[2]:find("stand%-in"), nil, "nothing more about Ctrl in the tooltip")
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	eq(M.cvars.GamePadEmulateCtrl, "PADLSHOULDER", "switched off, the game has its setting back")
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	eq(M.cvars.GamePadEmulateCtrl, "none", "and on again it is a plain button again")
 	row:GetScript("OnClick")(row)
 	eq(menus.last.items[1].text, "Nothing", "the first choice has its plain name while the bumper is a plain button")
@@ -4037,7 +4028,7 @@ end)
 
 test("a page arrow bound in the game's Key Bindings screen works on the left bumper too", function()
 	Load()
-	SetBinding("PADLSHOULDER", "CLICK FreeControlPagePrev:LeftButton") -- what the Key Bindings screen does
+	SetBinding("PADLSHOULDER", "CLICK GamepadUnlockedPagePrev:LeftButton") -- what the Key Bindings screen does
 	eq(M.cvars.GamePadEmulateCtrl, "PADLSHOULDER", "nothing yet: the client is still in the middle of the change")
 	M.Advance(0.01)
 	eq(M.cvars.GamePadEmulateCtrl, "none", "a moment later the bumper is a plain button")
@@ -4051,15 +4042,15 @@ test("a page arrow bound in the game's Key Bindings screen works on the left bum
 	eq(M.cvars.GamePadEmulateCtrl, "PADLSHOULDER", "and unbound")
 end)
 
-test("bindings that change in a fight, or while FreeControl is off, do not touch the game's settings", function()
+test("bindings that change in a fight, or while Gamepad Unlocked is off, do not touch the game's settings", function()
 	Load()
-	SlashCmdList.FREECONTROL("off")
-	M.userBindings.PADLSHOULDER = "CLICK FreeControlPagePrev:LeftButton"
+	SlashCmdList.GAMEPADUNLOCKED("off")
+	M.userBindings.PADLSHOULDER = "CLICK GamepadUnlockedPagePrev:LeftButton"
 	M.Fire("UPDATE_BINDINGS")
 	M.Advance(0.01)
 	eq(M.cvars.GamePadEmulateCtrl, "PADLSHOULDER", "off: left alone")
-	SlashCmdList.FREECONTROL("on")
-	eq(M.cvars.GamePadEmulateCtrl, "none", "on: the bumper has one of FreeControl's jobs, so it is a plain button")
+	SlashCmdList.GAMEPADUNLOCKED("on")
+	eq(M.cvars.GamePadEmulateCtrl, "none", "on: the bumper has one of Gamepad Unlocked's jobs, so it is a plain button")
 	M.EnterCombat()
 	for _ = 1, 5 do M.Fire("UPDATE_BINDINGS") end -- the client says this for its own reasons too
 	M.Advance(0.01)
@@ -4096,15 +4087,15 @@ test("a client that will not make the binding is reported, and the row stays as 
 	eq(ns.db.plainKeys.PADRSHOULDER, nil, "and the button is not taken for one with a job")
 end)
 
-test("a button FreeControl uses itself says so instead of offering jobs", function()
+test("a button Gamepad Unlocked uses itself says so instead of offering jobs", function()
 	local menus = UseMenus()
 	Load({ modKeys = { "PADLSHOULDER", "PADRTRIGGER" } })
 	local rows = ButtonRows()
-	eq(rows.LB:GetText(), "FreeControl's left trigger", "the left bumper is the left trigger here")
+	eq(rows.LB:GetText(), "Gamepad Unlocked's left trigger", "the left bumper is the left trigger here")
 	M.printed = {}
 	rows.LB:GetScript("OnClick")(rows.LB)
 	eq(menus.last, nil, "no menu")
-	truthy(Printed("LB is FreeControl's left trigger, so a key binding on it would never be reached"), "but the reason")
+	truthy(Printed("LB is Gamepad Unlocked's left trigger, so a key binding on it would never be reached"), "but the reason")
 end)
 
 local function ExtraKeyRows()
@@ -4162,7 +4153,7 @@ test("any other button or key can be pressed to give it a job", function()
 	eq(row:GetText(), "World map", "the first row keeps its job")
 	find:GetScript("OnClick")(find)
 	M.Tap("PAD1")
-	eq(rows[3]:GetText(), "FreeControl's A", "one of FreeControl's own buttons is named as that")
+	eq(rows[3]:GetText(), "Gamepad Unlocked's A", "one of Gamepad Unlocked's own buttons is named as that")
 
 	M.EnterCombat()
 	M.printed = {}
@@ -4194,17 +4185,17 @@ test("extra buttons keep their rows, page bindings, and per-character list", fun
 	local rows = ExtraKeyRows()
 	truthy(rows[1]:IsShown() and not rows[2]:IsShown(), "the thirteenth key appears on the next page")
 	rows[1]:GetScript("OnClick")(rows[1])
-	Pick(menus.last, "FreeControl: previous page")
+	Pick(menus.last, "Gamepad Unlocked: previous page")
 	previous:GetScript("OnClick")(previous)
 	truthy(rows[12]:IsShown(), "all twelve earlier rows are accessible")
 	rows[2]:GetScript("OnClick")(rows[2])
-	Pick(menus.last, "FreeControl: next page")
+	Pick(menus.last, "Gamepad Unlocked: next page")
 	nextPage:GetScript("OnClick")(nextPage)
-	eq(rows[1]:GetText(), "FreeControl: previous page", "the last key kept its job")
+	eq(rows[1]:GetText(), "Gamepad Unlocked: previous page", "the last key kept its job")
 	find:GetScript("OnClick")(find)
 	M.Tap("F1")
 	eq(#ns.db.extraKeys, 13, "capturing a key twice selects its existing page")
-	eq(rows[2]:GetText(), "FreeControl: next page", "the first key kept its own job")
+	eq(rows[2]:GetText(), "Gamepad Unlocked: next page", "the first key kept its own job")
 
 	panel:Hide()
 	M.EnterCombat()
@@ -4214,7 +4205,7 @@ test("extra buttons keep their rows, page bindings, and per-character list", fun
 	eq(ns.Layout.GetPage(), 1, "another extra key goes back")
 	M.LeaveCombat()
 
-	local saved = FreeControlCharacterDB
+	local saved = GamepadUnlockedCharacterDB
 	OtherCharacter({})
 	eq(#ns.db.extraKeys, 0, "another character has its own list")
 	OtherCharacter(saved)
@@ -4232,8 +4223,8 @@ test("a layer slot can turn the hotbar page in combat", function()
 	M.Tap("PADRTRIGGER")
 	M.Tap("PADDLEFT")
 	eq(ns.Layout.GetPage(), 2, "a controller slot advances the page")
-	eq(Binding("PADDUP"), "click:FreeControlKey2_2", "the job that goes back was given on page 1: on page 2 that button is a slot")
-	M.MouseClick(M.frames.FreeControlPagePrev)
+	eq(Binding("PADDUP"), "click:GamepadUnlockedKey2_2", "the job that goes back was given on page 1: on page 2 that button is a slot")
+	M.MouseClick(M.frames.GamepadUnlockedPagePrev)
 	M.Tap("PADDUP")
 	eq(ns.Layout.GetPage(), 3, "back on page 1 it turns the page back, round to 3")
 	M.LeaveCombat()
@@ -4265,7 +4256,7 @@ test("the rows follow bindings made somewhere else while the page is open, and o
 	eq(rows.RB:GetText(), "Auto-run", "and it is brought up to date when opened")
 end)
 
-test("the main page and /fc buttons lead to the Other buttons page, and the Key Bindings screen is one click from it", function()
+test("the main page and /gpu buttons lead to the Other buttons page, and the Key Bindings screen is one click from it", function()
 	Load()
 	Open(ns.Options.panel)
 	local toButtons
@@ -4276,8 +4267,8 @@ test("the main page and /fc buttons lead to the Other buttons page, and the Key 
 	toButtons:GetScript("OnClick")(toButtons)
 	eq(M.opened[#M.opened], "Other buttons", "opens the page")
 	M.opened = {}
-	SlashCmdList.FREECONTROL("buttons")
-	eq(M.opened[1], "Other buttons", "/fc buttons does the same")
+	SlashCmdList.GAMEPADUNLOCKED("buttons")
+	eq(M.opened[1], "Other buttons", "/gpu buttons does the same")
 	Open(ns.Options.buttonsPanel)
 	local toBindings
 	for _, frame in ipairs(M.all) do
@@ -4301,7 +4292,7 @@ test("without the menu system a row steps through the jobs, and never onto the w
 		row:GetScript("OnClick")(row)
 		seen[#seen + 1] = M.userBindings.PADRSHOULDER or "-"
 	end
-	eq(seen[1], "CLICK FreeControlPageNext:LeftButton", "first the next job in the list")
+	eq(seen[1], "CLICK GamepadUnlockedPageNext:LeftButton", "first the next job in the list")
 	eq(#M.opened, 0, "the Key Bindings screen is never opened by stepping")
 	local back = false
 	for _, value in ipairs(seen) do back = back or value == "-" end
@@ -4351,7 +4342,7 @@ test("what is dropped on a kept shapeshift in a form becomes the form's own, and
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 193)
 	M.Advance(0.01)
 	M.ShapeshiftTo("Cat Form")
-	local button = M.frames.FreeControlButton2_1
+	local button = M.frames.GamepadUnlockedButton2_1
 	eq(button.fc.slot, 193, "kept")
 	button:GetScript("OnEnter")(button)
 	truthy(GameTooltip.lines[#GameTooltip.lines]:find("A stance or form you put on this button elsewhere"), "the tooltip says why it is there")
@@ -4382,7 +4373,7 @@ test("only a shapeshift is kept: an ordinary spell gives way, and an empty stanc
 	M.Advance(0.01)
 	M.ShapeshiftTo("Stealth")
 	eq(Slots(2), "193 266 267 268 269 270 271 272", "a Rogue's Stealth stays in stealth; the strike next to it gives way")
-	eq(M.frames.FreeControlButton2_2.fc.hasAction, false, "to an empty button, as before")
+	eq(M.frames.GamepadUnlockedButton2_2.fc.hasAction, false, "to an empty button, as before")
 	M.ShapeshiftTo(nil)
 	M.actions[193] = { texture = "macro", macro = 7, macroSpell = 1784 }
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 193)
@@ -4426,13 +4417,13 @@ test("with nothing changing by stance nothing is kept, and switching the stance 
 	M.actions[185] = { texture = "bear", spell = 5487 } -- on the left set
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 185)
 	M.Advance(0.01)
-	local header = M.frames.FreeControlHeader
+	local header = M.frames.GamepadUnlockedHeader
 	eq(header:GetAttribute("fc-keep-1-1-1"), 185, "in Cat the button shows the slot that holds the form")
 	eq(header:GetAttribute("fc-keep-3-1-1"), 185, "and in Bear")
 	eq(header:GetAttribute("fc-keep-0-1-1"), nil, "as a caster it is the button's own slot: nothing to borrow")
-	SlashCmdList.FREECONTROL("stance rt")
+	SlashCmdList.GAMEPADUNLOCKED("stance rt")
 	eq(header:GetAttribute("fc-keep-1-1-1"), nil, "the left set no longer changes: nothing to keep")
-	SlashCmdList.FREECONTROL("stance auto")
+	SlashCmdList.GAMEPADUNLOCKED("stance auto")
 	eq(header:GetAttribute("fc-keep-1-1-1"), 185, "back on automatic")
 	M.actions[73] = { texture = "claw", spell = 1082 } -- the game's own Cat bar has something on that button
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 73)
@@ -4450,8 +4441,8 @@ test("in a form, a drop on a page that no form changes goes to that page's own s
 	M.lockActionBars = false
 	Load()
 	M.ShapeshiftTo("Cat Form")
-	M.MouseClick(M.frames.FreeControlPageNext)
-	local button = M.frames.FreeControlButton1_1
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	local button = M.frames.GamepadUnlockedButton1_1
 	eq(button.fc.slot, 213, "page 2, left set: the page's slot, Cat or not")
 	M.SetCursor({ kind = "spell", spell = 1082 })
 	button:GetScript("OnReceiveDrag")(button)
@@ -4463,14 +4454,14 @@ test("with nothing set to change, status says so and does not call a stance bar 
 	M.class = "DRUID"
 	Load({ stanceSet = "none" })
 	M.ShapeshiftTo("Cat Form")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Stance bar 1 is up%. Nothing on the bar is set to change with it%."), "said plainly")
 	eq(Printed("these differ"), false, "and nothing is flagged")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("stance auto")
-	SlashCmdList.FREECONTROL("stance none")
+	SlashCmdList.GAMEPADUNLOCKED("stance auto")
+	SlashCmdList.GAMEPADUNLOCKED("stance none")
 	M.ShapeshiftTo("Bear Form")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Stance bar 3 is up%. Nothing on the bar is set to change with it%."), "the same after the sets were on for a while")
 	eq(Printed("these differ"), false, "still nothing flagged")
 	ShowsPage(1, "and the buttons are the plain ones")
@@ -4479,26 +4470,26 @@ end)
 test("status does not ask for a mouse button when another button has that job", function()
 	local roles = { "action", "action", "action", "action", "cmd:INTERACTTARGET", "pass", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }
 	Load({ mouseStep = 2, roles = roles })
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("No button brings the mouse pointer out.*Other buttons"), "none on the bar: status says so, and where else one can be given")
 	M.printed = {}
 	SetBinding("PADPADDLE1", ns.Bindings.MOUSE_COMMAND)
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	eq(Printed("No button brings the mouse pointer out"), false, "a paddle has the job: nothing to say")
-	eq(GetBindingName(ns.Bindings.MOUSE_COMMAND), "FreeControl: mouse pointer on / off", "and the binding has a name to show")
+	eq(GetBindingName(ns.Bindings.MOUSE_COMMAND), "Gamepad Unlocked: mouse pointer on / off", "and the binding has a name to show")
 end)
 
-test("a job given while FreeControl is switched off is bound, and the game's settings wait until it is on", function()
+test("a job given while Gamepad Unlocked is switched off is bound, and the game's settings wait until it is on", function()
 	local menus = UseMenus()
 	Load()
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	local rows = ButtonRows()
 	rows.LB:GetScript("OnClick")(rows.LB)
 	Pick(menus.last, "World map")
-	eq(M.userBindings.PADLSHOULDER, "TOGGLEWORLDMAP", "the binding is the player's own, whatever FreeControl is doing")
-	eq(M.cvars.GamePadEmulateCtrl, "PADLSHOULDER", "but FreeControl touches no setting of the game's while it is off")
+	eq(M.userBindings.PADLSHOULDER, "TOGGLEWORLDMAP", "the binding is the player's own, whatever Gamepad Unlocked is doing")
+	eq(M.cvars.GamePadEmulateCtrl, "PADLSHOULDER", "but Gamepad Unlocked touches no setting of the game's while it is off")
 	eq(rows.LB:GetText(), "World map", "the row shows the job")
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	eq(M.cvars.GamePadEmulateCtrl, "none", "switched on, the bumper is a plain button")
 end)
 
@@ -4508,7 +4499,7 @@ test("a shapeshift already on the bar at login is kept once the game has listed 
 	M.actions[193] = { texture = "cat", spell = 768 }
 	Load()
 	M.Advance(0.01)
-	local header = M.frames.FreeControlHeader
+	local header = M.frames.GamepadUnlockedHeader
 	eq(header:GetAttribute("fc-keep-1-2-1"), nil, "not known to be a form yet")
 	M.forms = nil -- now it has
 	M.Fire("PLAYER_ENTERING_WORLD")
@@ -4527,13 +4518,13 @@ test("slots announced all through a fight book one look for when it ends, and st
 	M.actions[193] = { texture = "cat", spell = 768 }
 	for _ = 1, 50 do M.Fire("ACTIONBAR_SLOT_CHANGED", 193) end -- a macro's icon flickering, say
 	eq(#M.timers, before, "nothing is scheduled in the fight")
-	eq(M.frames.FreeControlHeader:GetAttribute("fc-keep-1-2-1"), nil, "and nothing handed over")
+	eq(M.frames.GamepadUnlockedHeader:GetAttribute("fc-keep-1-2-1"), nil, "and nothing handed over")
 	M.LeaveCombat()
-	eq(M.frames.FreeControlHeader:GetAttribute("fc-keep-1-2-1"), 193, "one look when it ends")
+	eq(M.frames.GamepadUnlockedHeader:GetAttribute("fc-keep-1-2-1"), 193, "one look when it ends")
 	M.actions[193] = nil
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 193)
 	M.Advance(0.01)
-	eq(M.frames.FreeControlHeader:GetAttribute("fc-keep-1-2-1"), nil, "and the usual look after that")
+	eq(M.frames.GamepadUnlockedHeader:GetAttribute("fc-keep-1-2-1"), nil, "and the usual look after that")
 end)
 
 ---------------------------------------------------------------------------
@@ -4648,7 +4639,7 @@ test("a Warrior's stance buttons, put on the bar in one stance, are there in the
 	eq(Slots(2), "265 266 267 268 269 270 271 272", "in Battle Stance the right set is Battle's own")
 	-- Dropped on the bar in Battle Stance: the three stances, on three buttons of the right set.
 	for index, spell in ipairs({ 2457, 71, 2458 }) do
-		local button = M.frames[("FreeControlButton2_%d"):format(index)]
+		local button = M.frames[("GamepadUnlockedButton2_%d"):format(index)]
 		M.SetCursor({ kind = "spell", spell = spell })
 		button:GetScript("OnReceiveDrag")(button)
 	end
@@ -4665,7 +4656,7 @@ test("a Warrior's stance buttons, put on the bar in one stance, are there in the
 	eq(Slots(2), "265 266 267 284 285 286 287 288", "the same in Berserker Stance")
 	M.LeaveCombat()
 	-- Something of Berserker's own on the first of them covers it in Berserker only.
-	local first = M.frames.FreeControlButton2_1
+	local first = M.frames.GamepadUnlockedButton2_1
 	M.SetCursor({ kind = "spell", spell = 1680 }) -- Whirlwind
 	first:GetScript("OnReceiveDrag")(first)
 	eq(M.placed[#M.placed], 281, "dropped into Berserker's own slot")
@@ -4683,7 +4674,7 @@ test("a form put on a button while in another form shows as a caster too", funct
 	M.lockActionBars = false
 	Load()
 	M.ShapeshiftTo("Bear Form")
-	local button = M.frames.FreeControlButton2_3
+	local button = M.frames.GamepadUnlockedButton2_3
 	M.SetCursor({ kind = "spell", spell = 768 }) -- Cat Form, dropped while a bear
 	button:GetScript("OnReceiveDrag")(button)
 	eq(M.placed[#M.placed], 283, "into Bear's slot for the button")
@@ -4770,7 +4761,7 @@ test("stances scattered over a class's buttons at random: every button shows wha
 					local expected = ExpectKept(slots, held, bar, isForm)
 					local what = ("%s, round %d, stance bar %d, button %d/%d"):format(variant.name, round, bar, set, index)
 					eq(ns.Buttons:GetSlot(set, index), expected, what)
-					eq(M.frames[("FreeControlKey%d_%d"):format(set, index)]:GetAttribute("action"), expected, what .. ": the key")
+					eq(M.frames[("GamepadUnlockedKey%d_%d"):format(set, index)]:GetAttribute("action"), expected, what .. ": the key")
 					checked = checked + 1
 				end
 			end
@@ -4785,7 +4776,7 @@ end)
 -- A button of its own for a stance or form
 ---------------------------------------------------------------------------
 local DRUID_SWITCHER = { "cmd:SHAPESHIFTBUTTON1", "cmd:SHAPESHIFTBUTTON3", "action", "action",
-	"cmd:INTERACTTARGET", "cmd:FREECONTROL_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }
+	"cmd:INTERACTTARGET", "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }
 
 test("a no-trigger button can be a stance's own button: it changes to it, in a fight, on every page", function()
 	M.class = "DRUID"
@@ -4808,7 +4799,7 @@ test("a no-trigger button can be a stance's own button: it changes to it, in a f
 	eq(M.form, 3, "straight from bear to cat")
 	eq(cat.fc.lit:GetAlpha(), 1, "lit")
 	eq(bear.fc.lit:GetAlpha(), 0, "and the bear's is out")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Binding("PADDLEFT"), "cmd:SHAPESHIFTBUTTON1", "on page 2 the stance buttons are the same")
 	truthy(bear:IsShown(), "and on show")
 	M.Tap("PADDUP")
@@ -4853,7 +4844,7 @@ test("a stance's button on a character without that stance is named for what it 
 	M.class = "MAGE"
 	Load({ roles = DRUID_SWITCHER, mouseStep = 2 }) -- the buttons' jobs are shared by every character
 	local widget = ns.Buttons.role[1]
-	eq(widget.fc.icon:GetTexture(), "Interface\\AddOns\\FreeControl\\Art\\Role-Generic", "a plain icon")
+	eq(widget.fc.icon:GetTexture(), "Interface\\AddOns\\GamepadUnlocked\\Art\\Role-Generic", "a plain icon")
 	eq(widget.fc.lit:GetAlpha(), 0, "never lit")
 	widget:GetScript("OnEnter")(widget)
 	eq(GameTooltip.lines[2], "Stance or form 1 (this character has none)", "the tooltip says why")
@@ -4879,7 +4870,7 @@ test("a stance that cannot be changed to right now is dark, and one the game lea
 	Load({ roles = DRUID_SWITCHER, mouseStep = 2 })
 	local bear, cat = ns.Buttons.role[1], ns.Buttons.role[2]
 	eq(bear.fc.icon.calls.SetVertexColor[1], 0.4, "Bear Form cannot be used here: dark")
-	eq(cat.fc.icon:GetTexture(), "Interface\\AddOns\\FreeControl\\Art\\Role-Generic", "the third form is not learned yet: a plain icon")
+	eq(cat.fc.icon:GetTexture(), "Interface\\AddOns\\GamepadUnlocked\\Art\\Role-Generic", "the third form is not learned yet: a plain icon")
 	M.uncastable[1] = nil
 	M.Fire("UPDATE_SHAPESHIFT_USABLE")
 	eq(bear.fc.icon.calls.SetVertexColor[1], 1, "usable again: bright")
@@ -4893,8 +4884,8 @@ test("the game's icon on a square button is trimmed like a spell's, and the addo
 	Load({ roles = DRUID_SWITCHER, mouseStep = 2 })
 	local bear = ns.Buttons.role[1]
 	eq(bear.fc.icon.calls.SetTexCoord[1], 0.07, "D-pad Left is square: the form's icon is trimmed")
-	SlashCmdList.FREECONTROL("off")
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("off")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	ns.db.roles[1] = "cmd:TARGETNEARESTENEMY"
 	ns.RequestRefresh()
 	eq(bear.fc.icon.calls.SetTexCoord[1], 0, "one of the addon's own icons is shown whole again")
@@ -4946,25 +4937,25 @@ end)
 test("every picture the addon asks for is a file in its Art folder", function()
 	M.class = "DRUID"
 	Load({ roles = { "cmd:TARGETNEARESTENEMY", "cmd:TARGETNEARESTFRIEND", "cmd:STARTATTACK", "cmd:TOGGLEAUTORUN",
-		"cmd:INTERACTTARGET", "cmd:FREECONTROL_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }, mouseStep = 2 })
+		"cmd:INTERACTTARGET", "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }, mouseStep = 2 })
 	-- Bring everything on show at least once: both label styles, a held button, a proc, the pages.
 	for _, style in ipairs({ "xbox", "playstation", "nintendo" }) do
-		SlashCmdList.FREECONTROL("off")
+		SlashCmdList.GAMEPADUNLOCKED("off")
 		ns.db.labelStyle = style
-		SlashCmdList.FREECONTROL("on")
+		SlashCmdList.GAMEPADUNLOCKED("on")
 	end
 	ns.db.roles = { "cmd:TOGGLEWORLDMAP", "cmd:OPENALLBAGS", "cmd:SOMETHINGTYPEDBYHAND", "pass", "action", "action", "action", "action" }
 	ns.RequestRefresh()
 	for _, name in ipairs({ "Next", "Prev" }) do
-		local arrow = M.frames["FreeControlPage" .. name]
+		local arrow = M.frames["GamepadUnlockedPage" .. name]
 		arrow:GetScript("OnMouseDown")(arrow)
 		arrow:GetScript("OnMouseUp")(arrow)
 	end
-	local prefix = "Interface\\AddOns\\FreeControl\\Art\\"
+	local prefix = "Interface\\AddOns\\GamepadUnlocked\\Art\\"
 	local count = 0
 	for texture in pairs(M.textures) do
 		if texture:sub(1, #prefix) == prefix then
-			local file = "FreeControl/Art/" .. texture:sub(#prefix + 1) .. ".tga"
+			local file = "GamepadUnlocked/Art/" .. texture:sub(#prefix + 1) .. ".tga"
 			truthy(FileExists(file), "the file for " .. texture .. " (" .. file .. ")")
 			count = count + 1
 		end
@@ -4974,7 +4965,7 @@ end)
 
 test("the pager hangs under the both-triggers set, and nothing of it is in the middle of the bar", function()
 	Load()
-	local root = M.frames.FreeControlBar
+	local root = M.frames.GamepadUnlockedBar
 	local function Place(frame)
 		local point = frame.__calls.SetPoint
 		eq(point[1], "CENTER", "by its middle")
@@ -4987,35 +4978,35 @@ test("the pager hangs under the both-triggers set, and nothing of it is in the m
 	-- as far while the set is held.
 	truthy(y < -54 - 38.5 * 1.2 - 8, "its top is below the set and its labels at their held size: " .. y)
 	truthy(y > -118, "and it is still on the bar: " .. y)
-	local nextX, nextY = Place(M.frames.FreeControlPageNext)
-	local prevX, prevY = Place(M.frames.FreeControlPagePrev)
+	local nextX, nextY = Place(M.frames.GamepadUnlockedPageNext)
+	local prevX, prevY = Place(M.frames.GamepadUnlockedPagePrev)
 	eq(nextY, y, "the arrow up is level with it")
 	eq(prevY, y, "and the arrow down")
 	truthy(prevX < 0 and nextX > 0 and prevX == -nextX, "one at each end of the plate: previous on the left, next on the right")
 	truthy(ns.Bars.pager.__calls.SetSize[2] <= 16, "smaller than half a button")
-	eq(ns.Bars.pager.plate:GetTexture(), "Interface\\AddOns\\FreeControl\\Art\\Page-Plate", "the number sits on a plate, not on nothing")
-	eq(M.frames.FreeControlPageNext.fc.arrow:GetTexture(), "Interface\\AddOns\\FreeControl\\Art\\Page-Next", "an arrowhead on each end")
+	eq(ns.Bars.pager.plate:GetTexture(), "Interface\\AddOns\\GamepadUnlocked\\Art\\Page-Plate", "the number sits on a plate, not on nothing")
+	eq(M.frames.GamepadUnlockedPageNext.fc.arrow:GetTexture(), "Interface\\AddOns\\GamepadUnlocked\\Art\\Page-Next", "an arrowhead on each end")
 	-- A larger held set pushes the pager further down, so the two never overlap.
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	ns.db.activeScale = 1.5
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	local _, lower = Place(ns.Bars.pager)
 	truthy(lower < y, "with a larger held set the pager sits lower: " .. lower)
 	truthy(lower < -54 - 38.5 * 1.5 - 8, "clear of the labels at that size")
-	local _, arrowY = Place(M.frames.FreeControlPageNext)
+	local _, arrowY = Place(M.frames.GamepadUnlockedPageNext)
 	eq(arrowY, lower, "arrows and all")
 end)
 
 test("an arrow of the pager darkens while the mouse holds it", function()
 	Load()
-	local next = M.frames.FreeControlPageNext
+	local next = M.frames.GamepadUnlockedPageNext
 	next:GetScript("OnMouseDown")(next)
-	eq(next.fc.arrow:GetTexture(), "Interface\\AddOns\\FreeControl\\Art\\Page-Next-Pushed", "held")
+	eq(next.fc.arrow:GetTexture(), "Interface\\AddOns\\GamepadUnlocked\\Art\\Page-Next-Pushed", "held")
 	next:GetScript("OnMouseUp")(next)
-	eq(next.fc.arrow:GetTexture(), "Interface\\AddOns\\FreeControl\\Art\\Page-Next", "let go")
-	local prev = M.frames.FreeControlPagePrev
+	eq(next.fc.arrow:GetTexture(), "Interface\\AddOns\\GamepadUnlocked\\Art\\Page-Next", "let go")
+	local prev = M.frames.GamepadUnlockedPagePrev
 	prev:GetScript("OnMouseDown")(prev)
-	eq(prev.fc.arrow:GetTexture(), "Interface\\AddOns\\FreeControl\\Art\\Page-Prev-Pushed", "the other arrow has its own pictures")
+	eq(prev.fc.arrow:GetTexture(), "Interface\\AddOns\\GamepadUnlocked\\Art\\Page-Prev-Pushed", "the other arrow has its own pictures")
 end)
 
 test("the names on the settings page follow the controller style while the page is open", function()
@@ -5030,9 +5021,9 @@ test("the names on the settings page follow the controller style while the page 
 	end
 	truthy(Has("X") and Has("D-pad Left"), "Xbox names to begin with")
 	eq(Has("Square"), false, "no PlayStation ones")
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	ns.db.labelStyle = "playstation"
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	truthy(Has("Square") and Has("Triangle"), "changed to PlayStation: the rows are renamed")
 	eq(Has("X"), false, "and the old names are gone")
 end)
@@ -5045,7 +5036,7 @@ test("a kept stance shows on the stance page only: the other pages are untouched
 	M.Advance(0.01)
 	M.ShapeshiftTo("Cat Form")
 	eq(ns.Buttons:GetSlot(2, 1), 193, "page 1 in Cat: kept")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	ShowsPage(2, "page 2 in Cat is page 2, with nothing kept on it")
 	M.ShapeshiftTo(nil)
 	ShowsPage(2, "and as a caster")
@@ -5059,11 +5050,11 @@ test("where the Gamepad options put the stance bar on page 2, it is page 2's but
 	M.actions[193] = { texture = "bear", spell = 5487 } -- the same button on page 1, which no form changes
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 221)
 	M.Advance(0.01)
-	local header = M.frames.FreeControlHeader
+	local header = M.frames.GamepadUnlockedHeader
 	eq(header:GetAttribute("fc-keep-1-2-1"), 221, "the stance on page 2 is the one kept")
 	M.ShapeshiftTo("Cat Form")
 	eq(ns.Buttons:GetSlot(2, 1), 193, "page 1 does not change with the form at all")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slots(2), "221 266 267 268 269 270 271 272", "page 2 does, and keeps its stance button")
 end)
 
@@ -5084,27 +5075,27 @@ local function Tick(box, on)
 end
 
 test("with pages switched off the bar stays on the page picked in the settings, and nothing turns it", function()
-	M.userBindings = { PADRSHOULDER = "CLICK FreeControlPageNext:LeftButton", PADLSHOULDER = "CLICK FreeControlPagePrev:LeftButton" }
+	M.userBindings = { PADRSHOULDER = "CLICK GamepadUnlockedPageNext:LeftButton", PADLSHOULDER = "CLICK GamepadUnlockedPagePrev:LeftButton" }
 	Load({ pages = false, page = 2 })
 	eq(ns.Layout.GetPageCount(), 1, "nothing to turn through")
 	ShowsPage(2, "the page picked")
 	eq(ns.Bars.pager:IsShown(), false, "no selector")
-	eq(M.frames.FreeControlPageNext:IsShown(), false, "no arrow up")
-	eq(M.frames.FreeControlPagePrev:IsShown(), false, "no arrow down")
+	eq(M.frames.GamepadUnlockedPageNext:IsShown(), false, "no arrow up")
+	eq(M.frames.GamepadUnlockedPagePrev:IsShown(), false, "no arrow down")
 	M.Tap("PADRSHOULDER")
 	ShowsPage(2, "a button bound to an arrow does nothing")
 	M.Tap("PADLSHOULDER")
 	ShowsPage(2, "either way")
 	eq(ns.db.page, 2, "and the page saved is untouched")
-	SlashCmdList.FREECONTROL("page 3")
+	SlashCmdList.GAMEPADUNLOCKED("page 3")
 	ShowsPage(3, "the settings still pick the page")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Page 3 of 3 %(pages: off, page selector: shown%)"), "status says pages are off")
-	SlashCmdList.FREECONTROL("pages on")
+	SlashCmdList.GAMEPADUNLOCKED("pages on")
 	truthy(ns.Bars.pager:IsVisible(), "switched on again, the selector is back")
 	M.Tap("PADRSHOULDER")
 	ShowsPage(1, "and the page turns")
-	SlashCmdList.FREECONTROL("pages off")
+	SlashCmdList.GAMEPADUNLOCKED("pages off")
 	eq(ns.Bars.pager:IsShown(), false, "and off again from chat")
 end)
 
@@ -5114,32 +5105,32 @@ test("with pages off, a stance changes the buttons of the page the bar is on, as
 	M.ShapeshiftTo("Stealth")
 	eq(Slots(2), "265 266 267 268 269 270 271 272", "the right set changes on it")
 	eq(Slots(1), PAGE[2][1], "the rest is page 2")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Changes with your stance or form %(setting: auto%): RT set$"), "and with one page there is no page to name")
 end)
 
 test("the page selector can be taken off the bar, and a bound button still turns the page", function()
-	M.userBindings = { PADRSHOULDER = "CLICK FreeControlPageNext:LeftButton" }
+	M.userBindings = { PADRSHOULDER = "CLICK GamepadUnlockedPageNext:LeftButton" }
 	Load({ showPager = false })
 	eq(ns.Bars.pager:IsShown(), false, "no plate, no number")
-	local next = M.frames.FreeControlPageNext
+	local next = M.frames.GamepadUnlockedPageNext
 	truthy(next:IsShown(), "the arrows stay where a bound button finds them")
 	eq(next:GetAlpha(), 0, "but there is nothing of them to see")
 	eq(M.TakesMouse(next), false, "and nothing to click")
-	eq(M.TakesMouse(M.frames.FreeControlPagePrev), false, "either of them")
+	eq(M.TakesMouse(M.frames.GamepadUnlockedPagePrev), false, "either of them")
 	M.EnterCombat()
 	M.Tap("PADRSHOULDER")
 	ShowsPage(2, "the bound button turns the page, in a fight")
 	M.LeaveCombat()
-	SlashCmdList.FREECONTROL("pager on")
+	SlashCmdList.GAMEPADUNLOCKED("pager on")
 	truthy(ns.Bars.pager:IsVisible(), "switched on: the plate is back")
 	eq(next:GetAlpha(), 1, "the arrows can be seen")
 	truthy(M.TakesMouse(next), "and clicked")
 	M.MouseClick(next)
 	ShowsPage(3, "which turns the page")
-	SlashCmdList.FREECONTROL("pager off")
+	SlashCmdList.GAMEPADUNLOCKED("pager off")
 	eq(ns.Bars.pager:IsShown(), false, "and off again from chat")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("pages: on, page selector: hidden"), "status says so")
 end)
 
@@ -5159,7 +5150,7 @@ test("the settings page has a tick box for pages and one for the page selector",
 	Tick(pages, true)
 	Tick(selector, true)
 	truthy(ns.Bars.pager:IsVisible(), "both ticked again: as it was")
-	SlashCmdList.FREECONTROL("pages off")
+	SlashCmdList.GAMEPADUNLOCKED("pages off")
 	eq(pages:GetChecked(), false, "and the boxes follow what is typed in chat")
 end)
 
@@ -5177,14 +5168,14 @@ end)
 test("with mouse mode switched off its button is an ordinary slot, with an action of its own on each page", function()
 	M.lockActionBars = false
 	Load()
-	eq(Binding("PAD4"), "click:FreeControlMouse", "to begin with Y is the mouse button")
-	SlashCmdList.FREECONTROL("mouse off")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "to begin with Y is the mouse button")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	eq(ns.db.mouseMode, false, "switched off")
 	eq(ns.db.roles[6], "action", "Y is an action slot")
 	eq(ns.db.mouseIndex, 6, "and it is remembered that Y was the mouse button")
-	eq(Binding("PAD4"), "click:FreeControlKey0_6", "bound as one")
+	eq(Binding("PAD4"), "click:GamepadUnlockedKey0_6", "bound as one")
 	eq(ns.Buttons.role[6]:IsShown(), false, "the mouse button's picture is off the bar")
-	local button = M.frames.FreeControlButton0_6
+	local button = M.frames.GamepadUnlockedButton0_6
 	truthy(button:IsShown(), "and a slot is in its place")
 	local seen, slots = {}, {}
 	for page = 1, 3 do
@@ -5195,7 +5186,7 @@ test("with mouse mode switched off its button is an ordinary slot, with an actio
 		M.SetCursor({ kind = "spell", spell = 1000 + page })
 		button:GetScript("OnReceiveDrag")(button)
 		eq(M.placed[#M.placed], slot, "page " .. page .. ": what is dropped on it goes there")
-		M.MouseClick(M.frames.FreeControlPageNext)
+		M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	end
 	eq(table.concat(slots, " "), "14 18 22", "kept in slots of its own, which no other button shows")
 	for page = 1, 3 do
@@ -5203,19 +5194,19 @@ test("with mouse mode switched off its button is an ordinary slot, with an actio
 		M.used = {}
 		M.Tap("PAD4")
 		eq(Used(), tostring(slots[page]), "and Y casts it")
-		M.MouseClick(M.frames.FreeControlPageNext)
+		M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	end
 	eq(M.PointerVisible(), false, "no pointer came out of any of that")
 end)
 
 test("switched on again, the button is the mouse button again and what was on it is kept", function()
 	Load()
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	M.actions[262] = { texture = "kept" }
-	SlashCmdList.FREECONTROL("mouse on")
+	SlashCmdList.GAMEPADUNLOCKED("mouse on")
 	eq(ns.db.mouseMode, true, "on")
-	eq(ns.db.roles[6], "cmd:FREECONTROL_TOGGLECURSOR", "Y is the mouse button")
-	eq(Binding("PAD4"), "click:FreeControlMouse", "bound as before")
+	eq(ns.db.roles[6], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "Y is the mouse button")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "bound as before")
 	truthy(ns.Buttons.role[6]:IsShown(), "with its picture on the bar")
 	M.Tap("PAD4")
 	eq(M.PointerVisible(), true, "and it brings the pointer out")
@@ -5223,20 +5214,20 @@ test("switched on again, the button is the mouse button again and what was on it
 end)
 
 test("the mouse button on another button is remembered there, and one given another job since is left alone", function()
-	local roles = { "action", "action", "action", "action", "cmd:FREECONTROL_TOGGLECURSOR", "cmd:TARGETNEARESTENEMY", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }
+	local roles = { "action", "action", "action", "action", "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "cmd:TARGETNEARESTENEMY", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }
 	Load({ mouseStep = 2, roles = roles })
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	eq(ns.db.roles[5], "action", "X was the mouse button: it is the slot now")
 	eq(ns.db.mouseIndex, 5, "remembered")
 	eq(ns.db.roles[6], "cmd:TARGETNEARESTENEMY", "Y keeps its own job")
-	SlashCmdList.FREECONTROL("mouse on")
-	eq(ns.db.roles[5], "cmd:FREECONTROL_TOGGLECURSOR", "and X gets the job back")
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse on")
+	eq(ns.db.roles[5], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "and X gets the job back")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	ns.db.roles[5] = "cmd:JUMP" -- the player gives X another job while mouse mode is off
-	SlashCmdList.FREECONTROL("mouse on")
+	SlashCmdList.GAMEPADUNLOCKED("mouse on")
 	eq(ns.db.roles[5], "cmd:JUMP", "which is not taken away again")
 	eq(ns.Mouse:GetBarButtonName(), nil, "so no button is the mouse button")
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("No button brings the mouse pointer out"), "and status says how to give one the job")
 end)
 
@@ -5248,19 +5239,19 @@ local function Offers(menu, label)
 	return false
 end
 
-test("with mouse mode off nothing of FreeControl's brings the pointer out, and nothing offers to", function()
+test("with mouse mode off nothing of Gamepad Unlocked's brings the pointer out, and nothing offers to", function()
 	local menus = UseMenus()
-	M.userBindings = { PADPADDLE1 = "CLICK FreeControlMouse:LeftButton" } -- a paddle given the job earlier
+	M.userBindings = { PADPADDLE1 = "CLICK GamepadUnlockedMouse:LeftButton" } -- a paddle given the job earlier
 	Load()
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	M.Tap("PADPADDLE1")
 	eq(M.PointerVisible(), false, "the paddle does nothing")
-	eq(M.frames.FreeControlHeader:GetAttribute("fc-mouse"), nil, "and the click buttons are not rebound for a pointer that is not there")
+	eq(M.frames.GamepadUnlockedHeader:GetAttribute("fc-mouse"), nil, "and the click buttons are not rebound for a pointer that is not there")
 	eq(ns.Mouse:GetHistory().presses, 0, "it is not counted as a press of the mouse button")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("mouse")
-	eq(M.PointerVisible(), false, "/fc mouse does not bring it out either")
-	truthy(Printed("Mouse mode is switched off%. /fc mouse on switches it on again"), "and says why")
+	SlashCmdList.GAMEPADUNLOCKED("mouse")
+	eq(M.PointerVisible(), false, "/gpu mouse does not bring it out either")
+	truthy(Printed("Mouse mode is switched off%. /gpu mouse on switches it on again"), "and says why")
 	ns.Options:OpenRoleMenu(ns.Buttons.action[0][1], 1)
 	for _, item in ipairs(menus.last.items) do
 		truthy(item.text ~= "Mouse pointer on / off", "a button's menu does not offer the pointer")
@@ -5272,13 +5263,13 @@ test("with mouse mode off nothing of FreeControl's brings the pointer out, and n
 	end
 	eq(rows["Paddle 1"]:GetText(), "Mouse pointer on / off (mouse mode is off)", "the paddle's row says what it was given, and why it does nothing")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	eq(Printed("No button brings the mouse pointer out"), false, "status does not ask for a mouse button")
-	truthy(Printed("Mouse mode is switched off: no button of FreeControl's brings the pointer out"), "it says mouse mode is off")
+	truthy(Printed("Mouse mode is switched off: no button of Gamepad Unlocked's brings the pointer out"), "it says mouse mode is off")
 	local panel = ns.Options.mousePanel
 	Open(panel)
-	truthy(PageSays(panel, "^Mouse mode is switched off%. No button of FreeControl's brings the mouse pointer out, and the button that did is an ordinary action slot"), "and so does its page")
-	SlashCmdList.FREECONTROL("mouse on")
+	truthy(PageSays(panel, "^Mouse mode is switched off%. No button of Gamepad Unlocked's brings the mouse pointer out, and the button that did is an ordinary action slot"), "and so does its page")
+	SlashCmdList.GAMEPADUNLOCKED("mouse on")
 	eq(rows["Paddle 1"]:GetText(), "Mouse pointer on / off", "switched on again, the paddle has its job back")
 	ns.Options:OpenRoleMenu(ns.Buttons.action[0][1], 1)
 	truthy(Offers(menus.last, "Mouse pointer on / off"), "and a button's menu offers the pointer again")
@@ -5286,7 +5277,7 @@ end)
 
 test("with mouse mode off the click buttons are still looked after, for the pointer the game brings out itself", function()
 	Load()
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	eq(M.cvars.GamePadCursorLeftClick, "PADLSTICK", "the left click is still the stick click, not the right trigger")
 	eq(M.cvars.GamePadCursorRightClick, "PADRSTICK", "and the right")
 	M.GameShowsPointer() -- a window needs a pointer
@@ -5296,7 +5287,7 @@ test("with mouse mode off the click buttons are still looked after, for the poin
 	M.Advance(0.1)
 	eq(Binding("PADLSTICK"), nil, "and are handed back when it goes")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	eq(Printed("No button brings the mouse pointer out"), false, "and status does not ask for a mouse button nobody wants")
 end)
 
@@ -5311,7 +5302,7 @@ test("mouse mode has a tick box on the main page and on its own, and they are on
 	eq(ns.db.roles[6], "action", "the mouse button is a slot")
 	eq(main:GetChecked(), false, "and the box on the main page follows")
 	Tick(main, true)
-	eq(ns.db.roles[6], "cmd:FREECONTROL_TOGGLECURSOR", "ticked on the main page: the mouse button is back")
+	eq(ns.db.roles[6], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "ticked on the main page: the mouse button is back")
 	eq(own:GetChecked(), true, "and the other box follows")
 	main:GetScript("OnEnter")(main)
 	truthy(GameTooltip.lines[2]:find("Untick it and that button is an ordinary action slot instead: on each page it holds whatever you drop on it"), "the tip says what unticking does")
@@ -5336,7 +5327,7 @@ end)
 test("a setup saved with mouse mode off has no mouse button, is told nothing about one, and keeps what it had", function()
 	Load({ mouseMode = false })
 	eq(ns.db.roles[6], "action", "a new setup: Y is a slot from the start")
-	eq(Binding("PAD4"), "click:FreeControlKey0_6", "bound as one")
+	eq(Binding("PAD4"), "click:GamepadUnlockedKey0_6", "bound as one")
 	eq(Printed("mouse pointer"), false, "and the first login says nothing about a pointer")
 end)
 
@@ -5357,7 +5348,7 @@ test("a no-trigger face slot has an action of its own on each of the three pages
 			eq(seen[slot], nil, ("page %d, face button %d: a slot no other page uses for a face button"):format(page, index))
 			seen[slot] = true
 		end
-		M.MouseClick(M.frames.FreeControlPageNext)
+		M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	end
 end)
 
@@ -5367,17 +5358,17 @@ test("the Mouse mode page follows what is typed in chat while it is the only pag
 	Open(panel)
 	local box = TickBox(panel, "Mouse mode")
 	eq(box:GetChecked(), true, "on to begin with")
-	truthy(PageSays(panel, "^Y brings the mouse pointer out and puts it away; jumping puts it away too%. FreeControl binds it"), "and the page names the button")
-	SlashCmdList.FREECONTROL("mouse off")
+	truthy(PageSays(panel, "^Y brings the mouse pointer out and puts it away; jumping puts it away too%. Gamepad Unlocked binds it"), "and the page names the button")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	eq(box:GetChecked(), false, "the box follows")
 	truthy(PageSays(panel, "^Mouse mode is switched off"), "and so do the words")
-	SlashCmdList.FREECONTROL("mouse on")
+	SlashCmdList.GAMEPADUNLOCKED("mouse on")
 	eq(box:GetChecked(), true, "both ways")
 	truthy(PageSays(panel, "^Y brings the mouse pointer out"), "words and all")
 end)
 
 test("on a client without a stick pointer the Mouse mode page and a button given the job say so", function()
-	M.userBindings = { PADPADDLE1 = "CLICK FreeControlMouse:LeftButton" }
+	M.userBindings = { PADPADDLE1 = "CLICK GamepadUnlockedMouse:LeftButton" }
 	SetGamePadCursorControl = nil
 	Load()
 	local panel = ns.Options.mousePanel
@@ -5393,9 +5384,9 @@ test("mouse mode switched off in a fight goes on working until the fight ends", 
 	Load()
 	M.EnterCombat()
 	M.printed = {}
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	truthy(Printed("In combat; the change is applied when the fight ends"), "said")
-	eq(Binding("PAD4"), "click:FreeControlMouse", "Y is still bound as the mouse button: nothing can be rebound in a fight")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "Y is still bound as the mouse button: nothing can be rebound in a fight")
 	M.Tap("PAD4")
 	M.Advance(0.02)
 	eq(M.PointerVisible(), true, "and both halves of a press of it still act: the pointer comes out")
@@ -5406,42 +5397,42 @@ test("mouse mode switched off in a fight goes on working until the fight ends", 
 	eq(M.PointerVisible(), false, "a second press puts it away")
 	eq(Binding("PADLSTICK"), nil, "and hands the click buttons back")
 	M.LeaveCombat()
-	eq(Binding("PAD4"), "click:FreeControlKey0_6", "when the fight ends Y is a slot")
+	eq(Binding("PAD4"), "click:GamepadUnlockedKey0_6", "when the fight ends Y is a slot")
 	M.Tap("PAD4")
 	M.Advance(0.02)
 	eq(M.PointerVisible(), false, "and brings no pointer out")
 end)
 
 test("mouse mode switched on in a fight starts when the fight ends", function()
-	M.userBindings = { PADPADDLE1 = "CLICK FreeControlMouse:LeftButton" }
+	M.userBindings = { PADPADDLE1 = "CLICK GamepadUnlockedMouse:LeftButton" }
 	Load({ mouseMode = false })
 	M.EnterCombat()
-	SlashCmdList.FREECONTROL("mouse on")
+	SlashCmdList.GAMEPADUNLOCKED("mouse on")
 	M.Tap("PADPADDLE1")
 	M.Advance(0.02)
 	eq(M.PointerVisible(), false, "a button bound to it does nothing yet")
 	eq(ns.Mouse:GetHistory().presses, 0, "neither half of the press acted")
 	eq(Binding("PADLSTICK"), nil, "so the click buttons were not rebound for a pointer that did not come")
-	eq(Binding("PAD4"), "click:FreeControlKey0_6", "and Y is still a slot")
+	eq(Binding("PAD4"), "click:GamepadUnlockedKey0_6", "and Y is still a slot")
 	M.LeaveCombat()
-	eq(Binding("PAD4"), "click:FreeControlMouse", "when the fight ends Y is the mouse button")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "when the fight ends Y is the mouse button")
 	M.Tap("PADPADDLE1")
 	M.Advance(0.02)
 	eq(M.PointerVisible(), true, "and the paddle brings the pointer out")
 end)
 
-test("a button the player bound to the mouse button goes by the mouse mode setting while FreeControl itself is switched off", function()
-	M.userBindings = { PADPADDLE1 = "CLICK FreeControlMouse:LeftButton" }
+test("a button the player bound to the mouse button goes by the mouse mode setting while Gamepad Unlocked itself is switched off", function()
+	M.userBindings = { PADPADDLE1 = "CLICK GamepadUnlockedMouse:LeftButton" }
 	Load()
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	M.Tap("PADPADDLE1")
-	eq(M.PointerVisible(), true, "FreeControl off, mouse mode on: the binding is the player's own, and still works")
+	eq(M.PointerVisible(), true, "Gamepad Unlocked off, mouse mode on: the binding is the player's own, and still works")
 	M.Tap("PADPADDLE1")
 	eq(M.PointerVisible(), false, "both ways")
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	M.Tap("PADPADDLE1")
 	eq(M.PointerVisible(), false, "mouse mode off: it does nothing")
-	SlashCmdList.FREECONTROL("mouse on")
+	SlashCmdList.GAMEPADUNLOCKED("mouse on")
 	M.Tap("PADPADDLE1")
 	eq(M.PointerVisible(), true, "and on again it works again")
 end)
@@ -5456,13 +5447,13 @@ test("with mouse mode off, the first pointer the game brings out is explained wi
 end)
 
 test("news of the mouse button is not told while mouse mode is switched off", function()
-	Load(OldSetup({ enabled = false })) -- given the button at a login with FreeControl switched off, so not told yet
+	Load(OldSetup({ enabled = false })) -- given the button at a login with Gamepad Unlocked switched off, so not told yet
 	eq(ns.db.mouseNews, "pass", "the news is waiting")
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	eq(ns.db.roles[6], "action", "Y is a slot")
 	ns.db.enabled = true
 	M.printed = {}
-	M.Fire("ADDON_LOADED", "FreeControl")
+	M.Fire("ADDON_LOADED", "GamepadUnlocked")
 	M.Fire("PLAYER_LOGIN")
 	eq(Printed("New:"), false, "and the next login does not call it the mouse button")
 end)
@@ -5482,11 +5473,11 @@ test("with the regular action bars as the slots, the page settings say they chan
 	local mouse = Tip(TickBox(panel, "Mouse mode"))
 	truthy(mouse:find("Untick it and that button is an ordinary action slot instead: it holds whatever you drop on it%.$"), "the mouse button there is a plain slot")
 	eq(mouse:find("LT %+ RT"), nil, "that borrows from nowhere")
-	SlashCmdList.FREECONTROL("slots gamepad")
+	SlashCmdList.GAMEPADUNLOCKED("slots gamepad")
 	eq(Tip(TickBox(panel, "Pages")):find("changes nothing"), nil, "on the controller's slots the page settings say no such thing")
 	truthy(Tip(TickBox(panel, "Mouse mode")):find("It keeps that in a slot of its own for each page"), "and the mouse mode tip says where the slot keeps its action")
-	SlashCmdList.FREECONTROL("slots bars")
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("slots bars")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	eq(ns.Buttons:GetSlot(0, 6), 42, "the slot itself is the sixth of the Bottom Left bar's own")
 end)
 
@@ -5498,35 +5489,35 @@ test("the game can be told not to bring its pointer out by itself, and its own s
 	eq(M.cvars.GamePadCursorAutoEnable, "1", "to begin with the game's settings are left alone")
 	eq(M.cvars.GamePadCursorForTargeting, "1", "both of them")
 	eq(ns.db.cvarBackup.GamePadCursorAutoEnable, nil, "untouched: nothing to put back")
-	SlashCmdList.FREECONTROL("gamepointer off")
+	SlashCmdList.GAMEPADUNLOCKED("gamepointer off")
 	eq(ns.db.gamePointer, false, "saved")
 	eq(M.cvars.GamePadCursorAutoEnable, "0", "the pointer no longer comes out when a window opens")
 	eq(M.cvars.GamePadCursorForTargeting, "0", "nor to aim a spell at the ground")
 	eq(ns.db.cvarBackup.GamePadCursorAutoEnable, "1", "the player's own value is kept")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("The game is told not to bring the pointer out by itself %(GamePadCursorAutoEnable and GamePadCursorForTargeting are set to 0%)"), "status says so")
 	truthy(Printed("GamePadCursorAutoEnable = 0, GamePadCursorForTargeting = 0"), "and shows both as they are now")
-	SlashCmdList.FREECONTROL("off")
-	eq(M.cvars.GamePadCursorAutoEnable, "1", "FreeControl switched off: the game has its own value back")
+	SlashCmdList.GAMEPADUNLOCKED("off")
+	eq(M.cvars.GamePadCursorAutoEnable, "1", "Gamepad Unlocked switched off: the game has its own value back")
 	eq(M.cvars.GamePadCursorForTargeting, "1", "both")
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	eq(M.cvars.GamePadCursorAutoEnable, "0", "and on again it is as the player set it here")
-	SlashCmdList.FREECONTROL("gamepointer on")
+	SlashCmdList.GAMEPADUNLOCKED("gamepointer on")
 	eq(M.cvars.GamePadCursorAutoEnable, "1", "switched back: the game brings its pointer out again")
 	eq(M.cvars.GamePadCursorForTargeting, "1", "for spells too")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	eq(Printed("The game is told not to bring the pointer out"), false, "and status no longer says otherwise")
 end)
 
 test("a player who switched the game's pointer off themselves keeps it off", function()
 	M.cvars.GamePadCursorAutoEnable = "0"
 	Load()
-	eq(M.cvars.GamePadCursorAutoEnable, "0", "FreeControl does not switch it on")
+	eq(M.cvars.GamePadCursorAutoEnable, "0", "Gamepad Unlocked does not switch it on")
 	eq(ns.db.cvarBackup.GamePadCursorAutoEnable, nil, "and has nothing to put back")
-	SlashCmdList.FREECONTROL("gamepointer off")
-	SlashCmdList.FREECONTROL("gamepointer on")
+	SlashCmdList.GAMEPADUNLOCKED("gamepointer off")
+	SlashCmdList.GAMEPADUNLOCKED("gamepointer on")
 	eq(M.cvars.GamePadCursorAutoEnable, "0", "off and on again here, it is still as they had it")
 end)
 
@@ -5546,7 +5537,7 @@ test("the Mouse mode page has a tick box for the game's own pointer, and says wh
 	truthy(PageSays(panel, "^Mouse mode is switched off%..*The game is told not to bring its own pointer out either, so the controller leaves the mouse pointer to your mouse%.$"), "with both off, nothing on the controller takes the pointer")
 	Tick(box, true)
 	truthy(PageSays(panel, "The game still brings its own pointer out when a window needs one, and the two buttons below are what click then%.$"), "ticked again, the game's own pointer is back")
-	SlashCmdList.FREECONTROL("gamepointer off")
+	SlashCmdList.GAMEPADUNLOCKED("gamepointer off")
 	eq(box:GetChecked(), false, "and the box follows what is typed in chat")
 end)
 
@@ -5567,12 +5558,12 @@ test("the game picks only enemies in front of you when asked to, as Gamepad UI m
 	eq(M.cvars.SoftTargetEnemy, "1", "whether the game picks enemies at all is left as it was")
 	eq(M.cvars.SoftTargetForce, "1", "and so is whether it makes them your target")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("SoftTargetEnemyArc = 1 %(yours: 2%)"), "status shows both values")
-	SlashCmdList.FREECONTROL("front off")
+	SlashCmdList.GAMEPADUNLOCKED("front off")
 	eq(M.cvars.SoftTargetEnemyArc, "2", "switched off from chat: back to the player's own")
 	eq(box:GetChecked(), false, "and the box follows")
-	SlashCmdList.FREECONTROL("front on")
+	SlashCmdList.GAMEPADUNLOCKED("front on")
 	eq(M.cvars.SoftTargetEnemyArc, "1", "and on from chat")
 end)
 
@@ -5631,10 +5622,10 @@ end
 
 test("there is a Combinations page, and three ways to it", function()
 	Load()
-	eq(M.subcategories[3].GetID(), "Combinations", "a third page under FreeControl")
+	eq(M.subcategories[3].GetID(), "Combinations", "a third page under Gamepad Unlocked")
 	eq(M.subcategories[3].parent, M.category, "in the game's list of addon settings")
-	SlashCmdList.FREECONTROL("combos")
-	eq(M.opened[#M.opened], "Combinations", "/fc combos opens it")
+	SlashCmdList.GAMEPADUNLOCKED("combos")
+	eq(M.opened[#M.opened], "Combinations", "/gpu combos opens it")
 	M.opened = {}
 	local buttons = ns.Options.buttonsPanel
 	Open(buttons)
@@ -5659,20 +5650,20 @@ end)
 
 test("out of the box the left bumper is the button to hold, and the left trigger is not", function()
 	Load()
-	eq(ns.CVars:GetCombinationButton("Ctrl"), "PADLSHOULDER", "the game makes LB its Ctrl key, and FreeControl leaves that alone")
+	eq(ns.CVars:GetCombinationButton("Ctrl"), "PADLSHOULDER", "the game makes LB its Ctrl key, and Gamepad Unlocked leaves that alone")
 	eq(ns.CVars:GetCombinationButton("Alt"), nil, "the game has no button for Alt")
-	eq(ns.CVars:GetCombinationButton("Shift"), nil, "and its Shift is the left trigger, which FreeControl needs as a trigger")
-	eq(M.cvars.GamePadEmulateShift, "none", "so that one is switched off while FreeControl is active")
+	eq(ns.CVars:GetCombinationButton("Shift"), nil, "and its Shift is the left trigger, which Gamepad Unlocked needs as a trigger")
+	eq(M.cvars.GamePadEmulateShift, "none", "so that one is switched off while Gamepad Unlocked is active")
 	local rows = ComboRows()
 	eq(rows["Hold as Ctrl"]:GetText(), "LB", "the page shows the bumper")
 	eq(rows["Hold as Alt"]:GetText(), "No button", "and no button for Alt")
 	eq(rows["Hold as Shift"]:GetText(), "No button", "or Shift")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("status")
+	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("Held for combinations: Ctrl PADLSHOULDER, Alt none, Shift none%. Combinations with a job: none"), "status says the same")
 end)
 
-test("the menu of buttons to hold leaves out the buttons FreeControl uses itself", function()
+test("the menu of buttons to hold leaves out the buttons Gamepad Unlocked uses itself", function()
 	local menus = UseMenus()
 	Load()
 	local rows = ComboRows()
@@ -5681,15 +5672,15 @@ test("the menu of buttons to hold leaves out the buttons FreeControl uses itself
 	for index, item in ipairs(menus.last.items) do labels[index] = item.text end
 	eq(table.concat(labels, " | "), "No button | LB | RB | Back | Start | Paddle 1 | Paddle 2 | Paddle 3 | Paddle 4", "the stick clicks are the two mouse clicks, so they are not offered")
 	eq(Selected(menus.last), "No button", "and what is in force is marked")
-	SlashCmdList.FREECONTROL("click left padpaddle1")
-	SlashCmdList.FREECONTROL("click right padpaddle2")
+	SlashCmdList.GAMEPADUNLOCKED("click left padpaddle1")
+	SlashCmdList.GAMEPADUNLOCKED("click right padpaddle2")
 	rows["Hold as Alt"]:GetScript("OnClick")(rows["Hold as Alt"])
 	labels = {}
 	for index, item in ipairs(menus.last.items) do labels[index] = item.text end
 	eq(table.concat(labels, " | "), "No button | LB | RB | Left stick click | Right stick click | Back | Start | Paddle 3 | Paddle 4", "with the clicks moved to two paddles it is those that are left out")
 end)
 
-test("a second button to hold is picked on the page, and the game's own setting comes back when FreeControl is switched off", function()
+test("a second button to hold is picked on the page, and the game's own setting comes back when Gamepad Unlocked is switched off", function()
 	local menus = UseMenus()
 	Load()
 	local rows = ComboRows()
@@ -5705,9 +5696,9 @@ test("a second button to hold is picked on the page, and the game's own setting 
 	eq(IsAltKeyDown(), true, "it is the Alt key")
 	M.KeyUp("PADRSHOULDER")
 	eq(IsAltKeyDown(), false, "until it is let go")
-	SlashCmdList.FREECONTROL("off")
-	eq(M.cvars.GamePadEmulateAlt, "none", "FreeControl switched off: the game has no Alt button, as before")
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("off")
+	eq(M.cvars.GamePadEmulateAlt, "none", "Gamepad Unlocked switched off: the game has no Alt button, as before")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	eq(M.cvars.GamePadEmulateAlt, "PADRSHOULDER", "and on again RB is held as Alt again")
 	rows["Hold as Alt"]:GetScript("OnClick")(rows["Hold as Alt"])
 	M.printed = {}
@@ -5719,15 +5710,15 @@ end)
 
 test("a button is held as one thing at a time", function()
 	Load()
-	SlashCmdList.FREECONTROL("hold alt padlshoulder")
+	SlashCmdList.GAMEPADUNLOCKED("hold alt padlshoulder")
 	eq(M.cvars.GamePadEmulateAlt, "PADLSHOULDER", "LB chosen as Alt is Alt")
 	eq(M.cvars.GamePadEmulateCtrl, "none", "and no longer the game's Ctrl with it")
 	eq(ns.CVars:GetCombinationButton("Ctrl"), nil, "no button is held as Ctrl")
-	SlashCmdList.FREECONTROL("hold alt none")
+	SlashCmdList.GAMEPADUNLOCKED("hold alt none")
 	eq(M.cvars.GamePadEmulateCtrl, "PADLSHOULDER", "let go of as Alt, it is the game's Ctrl again")
 	eq(M.cvars.GamePadEmulateAlt, "none", "and nothing is Alt")
-	SlashCmdList.FREECONTROL("hold ctrl padrshoulder")
-	SlashCmdList.FREECONTROL("hold shift padrshoulder")
+	SlashCmdList.GAMEPADUNLOCKED("hold ctrl padrshoulder")
+	SlashCmdList.GAMEPADUNLOCKED("hold shift padrshoulder")
 	eq(ns.db.standIns.Ctrl, nil, "a button chosen for a second key gives up the first")
 	eq(M.cvars.GamePadEmulateShift, "PADRSHOULDER", "RB is Shift")
 	eq(M.cvars.GamePadEmulateCtrl, "PADLSHOULDER", "and Ctrl is back with the game's own button")
@@ -5738,7 +5729,7 @@ test("no button at all can be held as Ctrl, and the bumper is then a plain butto
 	eq(M.KeyDown("PADLSHOULDER"), "modifier", "out of the box the bumper is held, not pressed")
 	M.KeyUp("PADLSHOULDER")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("hold ctrl none")
+	SlashCmdList.GAMEPADUNLOCKED("hold ctrl none")
 	eq(ns.db.standIns.Ctrl, "none", "saved as no button")
 	truthy(Printed("No button is held as Ctrl now%."), "and said")
 	eq(Problem("was chosen to be held"), false, "which status does not take for a button that went missing")
@@ -5758,7 +5749,7 @@ test("a button that is held has no job of its own: choosing one takes its job aw
 	eq(ns.db.plainKeys.PADRSHOULDER, true, "and is a plain button")
 	local saved = #M.savedBindings
 	M.printed = {}
-	SlashCmdList.FREECONTROL("hold alt padrshoulder")
+	SlashCmdList.GAMEPADUNLOCKED("hold alt padrshoulder")
 	eq(M.userBindings.PADRSHOULDER, nil, "chosen to be held, its job is gone")
 	eq(#M.savedBindings, saved + 1, "which the game is told to keep")
 	eq(ns.db.plainKeys.PADRSHOULDER, nil, "and it is no plain button")
@@ -5770,13 +5761,13 @@ end)
 test("a button to hold that is given a job sleeps as one until the job is taken away again", function()
 	local menus = UseMenus()
 	Load()
-	SlashCmdList.FREECONTROL("hold alt padrshoulder")
+	SlashCmdList.GAMEPADUNLOCKED("hold alt padrshoulder")
 	local jobs = ButtonRows()
 	jobs.RB:GetScript("OnClick")(jobs.RB)
 	M.printed = {}
 	Pick(menus.last, "Bags")
 	eq(M.cvars.GamePadEmulateAlt, "none", "with a job RB is a plain button")
-	truthy(Printed("RB now does this: Bags%. It no longer stands in for the Alt key while FreeControl is active%."), "chat says both")
+	truthy(Printed("RB now does this: Bags%. It no longer stands in for the Alt key while Gamepad Unlocked is active%."), "chat says both")
 	eq(ns.CVars:GetCombinationButton("Alt"), nil, "and the Combinations page has no button for Alt")
 	eq(ns.db.standIns.Alt, "PADRSHOULDER", "the choice is kept, though")
 	jobs.RB:GetScript("OnClick")(jobs.RB)
@@ -5786,28 +5777,28 @@ test("a button to hold that is given a job sleeps as one until the job is taken 
 	truthy(Printed("RB has no job of its own now, and stands in for the Alt key again, as you chose on the Combinations page%."), "and chat says whose choice that was")
 end)
 
-test("a button FreeControl uses itself cannot be held, in a fight nothing changes, and status says when a chosen button is taken", function()
+test("a button Gamepad Unlocked uses itself cannot be held, in a fight nothing changes, and status says when a chosen button is taken", function()
 	Load()
 	M.printed = {}
-	SlashCmdList.FREECONTROL("hold ctrl padrtrigger")
-	truthy(Printed("RT is one of the buttons FreeControl uses itself, so it cannot be held for combinations%."), "a trigger is refused")
-	SlashCmdList.FREECONTROL("hold ctrl padlstick")
-	truthy(Printed("Left stick click is one of the buttons FreeControl uses itself"), "and so is a click button")
-	SlashCmdList.FREECONTROL("hold ctrl f")
+	SlashCmdList.GAMEPADUNLOCKED("hold ctrl padrtrigger")
+	truthy(Printed("RT is one of the buttons Gamepad Unlocked uses itself, so it cannot be held for combinations%."), "a trigger is refused")
+	SlashCmdList.GAMEPADUNLOCKED("hold ctrl padlstick")
+	truthy(Printed("Left stick click is one of the buttons Gamepad Unlocked uses itself"), "and so is a click button")
+	SlashCmdList.GAMEPADUNLOCKED("hold ctrl f")
 	truthy(Printed("F is not a button of the controller%. They go by the game's names for them, such as PADRSHOULDER or PADPADDLE1; none is for no button%."), "and a key of the keyboard is no button to hold")
 	eq(ns.db.standIns.Ctrl, nil, "nothing was saved")
 	eq(M.cvars.GamePadEmulateCtrl, "PADLSHOULDER", "and nothing changed")
 	M.EnterCombat()
 	M.printed = {}
-	SlashCmdList.FREECONTROL("hold alt padrshoulder")
+	SlashCmdList.GAMEPADUNLOCKED("hold alt padrshoulder")
 	truthy(Printed("Combination buttons cannot be changed in combat%."), "refused in a fight")
 	eq(ns.db.standIns.Alt, nil, "with nothing saved")
 	M.LeaveCombat()
-	SlashCmdList.FREECONTROL("hold alt padrshoulder")
+	SlashCmdList.GAMEPADUNLOCKED("hold alt padrshoulder")
 	eq(Problem("was chosen to be held"), false, "a button that is held is no problem")
-	SlashCmdList.FREECONTROL("key rt padrshoulder")
+	SlashCmdList.GAMEPADUNLOCKED("key rt padrshoulder")
 	eq(M.cvars.GamePadEmulateAlt, "none", "made a trigger afterwards, RB is not held")
-	truthy(Problem("RB was chosen to be held as Alt, but FreeControl uses that button itself or it has a job of its own, so it is not held for combinations%."), "and status says why")
+	truthy(Problem("RB was chosen to be held as Alt, but Gamepad Unlocked uses that button itself or it has a job of its own, so it is not held for combinations%."), "and status says why")
 end)
 
 test("a button the player made a stand-in by hand is shown, and can be changed", function()
@@ -5821,7 +5812,7 @@ test("a button the player made a stand-in by hand is shown, and can be changed",
 	eq(Selected(menus.last), "PADSOCIAL", "it is in the menu, marked")
 	Pick(menus.last, "Paddle 4")
 	eq(M.cvars.GamePadEmulateAlt, "PADPADDLE4", "another can be picked")
-	eq(ns.db.cvarBackup.GamePadEmulateAlt, "PADSOCIAL", "and the player's own is kept for when FreeControl is off")
+	eq(ns.db.cvarBackup.GamePadEmulateAlt, "PADSOCIAL", "and the player's own is kept for when Gamepad Unlocked is off")
 end)
 
 test("two buttons pressed together are given a job, and in play the combination wins over the button alone", function()
@@ -5844,13 +5835,13 @@ test("two buttons pressed together are given a job, and in play the combination 
 	row:GetScript("OnClick")(row)
 	eq(menus.last.items[1].text, "Nothing", "the menu is the one every button has")
 	M.printed = {}
-	Pick(menus.last, "FreeControl: next page")
-	eq(M.userBindings["CTRL-PADDRIGHT"], "CLICK FreeControlPageNext:LeftButton", "a key binding of the player's own")
+	Pick(menus.last, "Gamepad Unlocked: next page")
+	eq(M.userBindings["CTRL-PADDRIGHT"], "CLICK GamepadUnlockedPageNext:LeftButton", "a key binding of the player's own")
 	eq(M.savedBindings[#M.savedBindings], 2, "saved for this character")
-	truthy(Printed("LB %+ D%-pad Right now does this: FreeControl: next page%.$"), "chat says so")
+	truthy(Printed("LB %+ D%-pad Right now does this: Gamepad Unlocked: next page%.$"), "chat says so")
 	eq(ns.db.plainKeys["CTRL-PADDRIGHT"], nil, "a combination is not a button to keep plain")
 	eq(M.cvars.GamePadEmulateCtrl, "PADLSHOULDER", "and the bumper stays a button to hold")
-	eq(row:GetText(), "FreeControl: next page", "the row shows the job")
+	eq(row:GetText(), "Gamepad Unlocked: next page", "the row shows the job")
 	rows, order = ComboRows()
 	eq(table.concat(order, ", ", 4), "LB + D-pad Right", "and with a job it is still listed once")
 
@@ -5879,7 +5870,7 @@ end)
 test("three buttons together: two are held, and each combination is its own", function()
 	local menus = UseMenus()
 	Load()
-	SlashCmdList.FREECONTROL("hold alt padrshoulder")
+	SlashCmdList.GAMEPADUNLOCKED("hold alt padrshoulder")
 	local panel = ns.Options.combosPanel
 	Open(panel)
 	PressTogether(panel, { "PADLSHOULDER", "PADRSHOULDER" }, "PADDLEFT")
@@ -5887,14 +5878,14 @@ test("three buttons together: two are held, and each combination is its own", fu
 	local rows, order = ComboRows()
 	eq(order[4], "LB + RB + D-pad Left", "the row names the buttons in the order they sit on the controller")
 	rows[order[4]]:GetScript("OnClick")(rows[order[4]])
-	Pick(menus.last, "FreeControl: previous page")
+	Pick(menus.last, "Gamepad Unlocked: previous page")
 	PressTogether(panel, { "PADLSHOULDER" }, "PADDUP")
 	rows, order = ComboRows()
 	eq(order[4], "LB + D-pad Up", "the one just pressed comes first")
 	eq(order[5], "LB + RB + D-pad Left", "and the one with a job stays listed")
 	rows["LB + D-pad Up"]:GetScript("OnClick")(rows["LB + D-pad Up"])
 	Pick(menus.last, "Target party member 1")
-	eq(M.userBindings["CTRL-PADDUP"], "TARGETPARTYMEMBER1", "a party member is a job like any other")
+	eq(M.userBindings["CTRL-PADDUP"], "CLICK GamepadUnlockedPartyPlace1:LeftButton", "a party member is a job like any other, done by Gamepad Unlocked's own button")
 
 	M.KeyDown("PADLSHOULDER")
 	M.KeyDown("PADRSHOULDER")
@@ -5908,18 +5899,18 @@ test("three buttons together: two are held, and each combination is its own", fu
 	eq(Used(), "237", "LB + D-pad Left is another combination, with no job: the D-pad casts")
 	M.Tap("PADDUP")
 	M.KeyUp("PADLSHOULDER")
-	eq(M.commands[1][1] .. " " .. M.commands[1][2], "TARGETPARTYMEMBER1 down", "LB + D-pad Up targets the first of the party")
+	eq(table.concat(M.targeted, ","), "", "LB + D-pad Up with nobody in the party targets nobody")
 	ShowsPage(3, "and neither turned a page")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("status")
-	truthy(Printed("Held for combinations: Ctrl PADLSHOULDER, Alt PADRSHOULDER, Shift none%. Combinations with a job: ALT%-CTRL%-PADDLEFT = CLICK FreeControlPagePrev:LeftButton, CTRL%-PADDUP = TARGETPARTYMEMBER1"), "status lists them as the game spells them")
+	SlashCmdList.GAMEPADUNLOCKED("status")
+	truthy(Printed("Held for combinations: Ctrl PADLSHOULDER, Alt PADRSHOULDER, Shift none%. Combinations with a job: ALT%-CTRL%-PADDLEFT = CLICK GamepadUnlockedPagePrev:LeftButton, CTRL%-PADDUP = CLICK GamepadUnlockedPartyPlace1:LeftButton"), "status lists them as the game spells them")
 end)
 
 test("the list shows every combination of controller buttons that has a job, wherever it was given", function()
 	local menus = UseMenus()
 	M.userBindings = {
 		["CTRL-PADDDOWN"] = "TOGGLEWORLDMAP",                     -- made in the game's Key Bindings screen
-		["CTRL-PAD1"] = "CLICK FreeControlMouse:LeftButton",       -- FreeControl's own, which that screen does not list
+		["CTRL-PAD1"] = "CLICK GamepadUnlockedMouse:LeftButton",       -- Gamepad Unlocked's own, which that screen does not list
 		["CTRL-F"] = "OPENALLBAGS",                                -- of the keyboard: not this page's business
 		["SHIFT-PADPADDLE1"] = "CLICK SomeAddonButton:LeftButton", -- another addon's, which nothing here can find
 		PADPADDLE2 = "JUMP",                                       -- one button, not a combination
@@ -5938,10 +5929,10 @@ test("the list shows every combination of controller buttons that has a job, whe
 	M.Fire("UPDATE_BINDINGS")
 	rows, order = ComboRows()
 	eq(table.concat(order, ", ", 4), "LB + A, LB + D-pad Left", "which the list picks up")
-	SlashCmdList.FREECONTROL("hold ctrl padpaddle3")
+	SlashCmdList.GAMEPADUNLOCKED("hold ctrl padpaddle3")
 	rows, order = ComboRows()
 	eq(table.concat(order, ", ", 4), "Paddle 3 + A, Paddle 3 + D-pad Left", "and the names follow the button that is held")
-	SlashCmdList.FREECONTROL("hold ctrl none")
+	SlashCmdList.GAMEPADUNLOCKED("hold ctrl none")
 	rows, order = ComboRows()
 	eq(table.concat(order, ", ", 4), "Ctrl + A, Ctrl + D-pad Left", "with no button to hold they are named for the key")
 end)
@@ -5969,7 +5960,7 @@ test("the Combinations page says so when what was pressed is no combination of c
 	PressTogether(panel, {}, "PADDRIGHT")
 	truthy(Printed("That was D%-pad Right on its own%. Hold LB and press another button with it%."), "one button: it names the button to hold")
 	eq(ns.Options.caughtCombo, nil, "and takes nothing")
-	SlashCmdList.FREECONTROL("hold ctrl none")
+	SlashCmdList.GAMEPADUNLOCKED("hold ctrl none")
 	M.printed = {}
 	PressTogether(panel, {}, "PADDRIGHT")
 	truthy(Printed("That was D%-pad Right on its own%. No button is set to be held yet: pick one above%."), "with no button to hold, it says to pick one")
@@ -5989,14 +5980,14 @@ test("the Combinations page says so when what was pressed is no combination of c
 	M.LeaveCombat()
 end)
 
-test("the Other buttons page hears a combination too, and does not take it for one of FreeControl's buttons", function()
+test("the Other buttons page hears a combination too, and does not take it for one of Gamepad Unlocked's buttons", function()
 	local menus = UseMenus()
 	Load()
 	local rows = ButtonRows()
 	PressTogether(ns.Options.buttonsPanel, { "PADLSHOULDER" }, "PAD1")
 	eq(ns.db.extraKeys[1], "CTRL-PAD1", "LB + A is heard as one")
 	local row = ExtraKeyRows()[1]
-	eq(row:GetText(), "Nothing", "it has no job, and is not FreeControl's A")
+	eq(row:GetText(), "Nothing", "it has no job, and is not Gamepad Unlocked's A")
 	row:GetScript("OnClick")(row)
 	Pick(menus.last, "Ping (hold for the wheel)")
 	eq(M.userBindings["CTRL-PAD1"], "TOGGLEPINGLISTENER", "and takes one: the game's own Ping key")
@@ -6011,7 +6002,7 @@ test("the Other buttons page hears a combination too, and does not take it for o
 	PressTogether(ns.Options.buttonsPanel, {}, "PAD1")
 	row = ExtraKeyRows()[2]
 	row:GetScript("OnClick")(row)
-	truthy(Printed("A is FreeControl's A, so a key binding on it would never be reached%..*held together with another button it can have a job, on the Combinations page%."), "A alone is still FreeControl's, and the page says where a combination goes")
+	truthy(Printed("A is Gamepad Unlocked's A, so a key binding on it would never be reached%..*held together with another button it can have a job, on the Combinations page%."), "A alone is still Gamepad Unlocked's, and the page says where a combination goes")
 end)
 
 test("the right stick click can be given the Ping key", function()
@@ -6062,31 +6053,31 @@ test("every control on the Combinations page has a tooltip, with and without com
 end)
 
 test("the other buttons and the combinations are the account's: every character has the same", function()
-	FreeControlKeysDB = nil
+	GamepadUnlockedKeysDB = nil
 	M.userBindings = { PADLSTICK = "TOGGLEAUTORUN" }
 	Load()
-	eq(FreeControlKeysDB.jobs.PADLSTICK, "TOGGLEAUTORUN", "the first character played is what the account starts from")
-	ns.Options.Bind("PADRSHOULDER", "CLICK FreeControlPageNext:LeftButton")
-	ns.Options.Bind("CTRL-PADDRIGHT", "CLICK FreeControlPageNext:LeftButton")
+	eq(GamepadUnlockedKeysDB.jobs.PADLSTICK, "TOGGLEAUTORUN", "the first character played is what the account starts from")
+	ns.Options.Bind("PADRSHOULDER", "CLICK GamepadUnlockedPageNext:LeftButton")
+	ns.Options.Bind("CTRL-PADDRIGHT", "CLICK GamepadUnlockedPageNext:LeftButton")
 	ns.Options.SetHold("Alt", "PADPADDLE1")
-	eq(FreeControlKeysDB.jobs.PADRSHOULDER, "CLICK FreeControlPageNext:LeftButton", "a job given on the Other buttons page is the account's at once")
-	eq(FreeControlKeysDB.jobs["CTRL-PADDRIGHT"], "CLICK FreeControlPageNext:LeftButton", "a combination's too")
-	eq(FreeControlKeysDB.standIns.Alt, "PADPADDLE1", "and the buttons to hold")
+	eq(GamepadUnlockedKeysDB.jobs.PADRSHOULDER, "CLICK GamepadUnlockedPageNext:LeftButton", "a job given on the Other buttons page is the account's at once")
+	eq(GamepadUnlockedKeysDB.jobs["CTRL-PADDRIGHT"], "CLICK GamepadUnlockedPageNext:LeftButton", "a combination's too")
+	eq(GamepadUnlockedKeysDB.standIns.Alt, "PADPADDLE1", "and the buttons to hold")
 	M.userBindings.PADBACK = "TOGGLEWORLDMAP" -- given in the game's Key Bindings screen
 	M.Fire("PLAYER_LOGOUT")
-	eq(FreeControlKeysDB.jobs.PADBACK, "TOGGLEWORLDMAP", "one given in the game's own screen is written down on the way out")
+	eq(GamepadUnlockedKeysDB.jobs.PADBACK, "TOGGLEWORLDMAP", "one given in the game's own screen is written down on the way out")
 
 	-- A second character, with keys of its own from before.
-	local account = FreeControlKeysDB
+	local account = GamepadUnlockedKeysDB
 	M.playerName, M.class = "Second", "MAGE"
 	M.userBindings = { PADRSHOULDER = "TARGETNEARESTENEMY", PADRSTICK = "JUMP" }
 	M.savedBindings = {}
 	ns.Options.keysApplied = false -- a login starts the addon afresh
 	OtherCharacter({})
 	M.Fire("PLAYER_ENTERING_WORLD")
-	eq(FreeControlKeysDB, account, "the account's are not replaced by a character that comes later")
-	eq(M.userBindings.PADRSHOULDER, "CLICK FreeControlPageNext:LeftButton", "it has the account's job on a button")
-	eq(M.userBindings["CTRL-PADDRIGHT"], "CLICK FreeControlPageNext:LeftButton", "the account's combinations")
+	eq(GamepadUnlockedKeysDB, account, "the account's are not replaced by a character that comes later")
+	eq(M.userBindings.PADRSHOULDER, "CLICK GamepadUnlockedPageNext:LeftButton", "it has the account's job on a button")
+	eq(M.userBindings["CTRL-PADDRIGHT"], "CLICK GamepadUnlockedPageNext:LeftButton", "the account's combinations")
 	eq(M.userBindings.PADLSTICK, "TOGGLEAUTORUN", "every other button's job")
 	eq(M.userBindings.PADRSTICK, nil, "and none the account does not have")
 	eq(ns.db.standIns.Alt, "PADPADDLE1", "the same buttons to hold")
@@ -6094,14 +6085,14 @@ test("the other buttons and the combinations are the account's: every character 
 	eq(M.savedBindings[#M.savedBindings], 2, "saved with this character's bindings")
 
 	ns.Options.Bind("PADLSTICK", "")
-	eq(FreeControlKeysDB.jobs.PADLSTICK, nil, "a job taken away on one character is taken away for the account")
+	eq(GamepadUnlockedKeysDB.jobs.PADLSTICK, nil, "a job taken away on one character is taken away for the account")
 	M.playerName = nil
 end)
 
 test("a button held as Shift makes combinations as well", function()
 	local menus = UseMenus()
 	Load()
-	SlashCmdList.FREECONTROL("hold shift padpaddle1")
+	SlashCmdList.GAMEPADUNLOCKED("hold shift padpaddle1")
 	eq(M.cvars.GamePadEmulateShift, "PADPADDLE1", "the paddle is the Shift key while it is held, not the left trigger")
 	local panel = ns.Options.combosPanel
 	Open(panel)
@@ -6119,18 +6110,18 @@ test("a button held as Shift makes combinations as well", function()
 	M.KeyDown("PADPADDLE1")
 	M.Tap("PADDUP")
 	M.KeyUp("PADPADDLE1")
-	eq(M.commands[1][1], "TARGETPARTYMEMBER2", "Paddle 1 + D-pad Up does its job in play")
+	eq(M.userBindings["SHIFT-PADDUP"], "CLICK GamepadUnlockedPartyPlace2:LeftButton", "Paddle 1 + D-pad Up has its job")
 end)
 
 test("switching mouse mode off says where the game's own pointer is switched off, unless it is off or there is none", function()
 	Load()
 	M.printed = {}
-	SlashCmdList.FREECONTROL("mouse off")
-	truthy(Printed("Mouse mode is off%. The game still brings its own pointer out when a window opens: to stop that too, untick \"The game may bring the pointer out\" on the Mouse mode page, or type /fc gamepointer off%.$"), "told about the second switch")
-	SlashCmdList.FREECONTROL("mouse on")
-	SlashCmdList.FREECONTROL("gamepointer off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
+	truthy(Printed("Mouse mode is off%. The game still brings its own pointer out when a window opens: to stop that too, untick \"The game may bring the pointer out\" on the Mouse mode page, or type /gpu gamepointer off%.$"), "told about the second switch")
+	SlashCmdList.GAMEPADUNLOCKED("mouse on")
+	SlashCmdList.GAMEPADUNLOCKED("gamepointer off")
 	M.printed = {}
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	eq(Printed("The game still brings its own pointer out"), false, "not told when the game's pointer is switched off already")
 end)
 
@@ -6138,30 +6129,103 @@ test("a client without a stick pointer is told nothing about the game's pointer 
 	SetGamePadCursorControl = nil
 	Load()
 	M.printed = {}
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	eq(Printed("The game still brings its own pointer out"), false, "there is no pointer to speak of")
 	eq(ns.db.roles[6], "action", "and Y is a slot all the same")
+end)
+
+-- A party frame addon's header, as EllesmereUI makes it (ERFPartyHeader): a secure group header
+-- whose buttons are made in the order they are laid out, each showing the unit in "unit".
+local function PartyFrames(units)
+	local header = CreateFrame("Frame", "ERFPartyHeader", UIParent, "SecureGroupHeaderTemplate")
+	local buttons = {}
+	for i = 1, 5 do
+		buttons[i] = CreateFrame("Button", "ERFPartyHeaderUnitButton" .. i, header, "SecureUnitButtonTemplate")
+	end
+	local function Show(list)
+		for i = 1, 5 do
+			buttons[i]:SetAttribute("unit", list[i])
+			if list[i] then buttons[i]:Show() else buttons[i]:Hide() end
+		end
+	end
+	Show(units)
+	return header, Show
+end
+
+test("Target party member 1 to 4 go by the order the party frames show, not the game's numbering", function()
+	local menus = UseMenus()
+	-- Sorted by role and then name, the frames show the party as 1, 3, 4, 2: the game's own
+	-- Target party member 2 hit the fourth frame, 3 the second and 4 the third.
+	local header = PartyFrames({ "player", "party1", "party3", "party4", "party2" })
+	Load()
+	local rows = ButtonRows()
+	for place, button in ipairs({ "Paddle 1", "Paddle 2", "Paddle 3", "Paddle 4" }) do
+		rows[button]:GetScript("OnClick")(rows[button])
+		Pick(menus.last, "Target party member " .. place)
+	end
+	eq(M.userBindings.PADPADDLE2, "CLICK GamepadUnlockedPartyPlace2:LeftButton", "a click on Gamepad Unlocked's own button")
+	eq(GetBindingName(M.userBindings.PADPADDLE2), "Gamepad Unlocked: target party member 2 (as the party frames show)", "named for the Key Bindings screen")
+
+	M.units = { party1 = true, party2 = true, party3 = true, party4 = true }
+	M.EnterCombat()
+	local function Targeted() return table.concat(M.targeted, ",") end
+	for _, key in ipairs({ "PADPADDLE1", "PADPADDLE2", "PADPADDLE3", "PADPADDLE4" }) do
+		M.Tap(key)
+	end
+	eq(Targeted(), "party1,party3,party4,party2", "each the one in that place on screen, in a fight, the player's own frame passed over")
+	M.targeted = {}
+	M.LeaveCombat()
+	ns.Options.Bind("PADPADDLE5", ns.Bindings.PARTY_COMMANDS.GAMEPADUNLOCKED_PARTYNEXT)
+	M.EnterCombat()
+	for _ = 1, 5 do M.Tap("PADPADDLE5") end
+	eq(Targeted(), "party1,party3,party4,party2,party1", "next goes down the frames too")
+
+	M.targeted = {}
+	M.LeaveCombat()
+	header:Hide()
+	M.EnterCombat()
+	M.Tap("PADPADDLE2")
+	eq(Targeted(), "party2", "with the party frames not on screen it is the game's numbering")
+	M.LeaveCombat()
+	eq(#M.luaErrors, 0, "and nothing was blocked")
+end)
+
+test("party frames an addon makes after Gamepad Unlocked are found as the party changes", function()
+	Load()
+	ns.Options.Bind("PADPADDLE1", ns.Bindings.PARTY_COMMANDS.TARGETPARTYMEMBER1)
+	M.units = { party1 = true, party2 = true }
+	PartyFrames({ "party2", "player", "party1" })
+	M.Fire("GROUP_ROSTER_UPDATE")
+	M.Tap("PADPADDLE1")
+	eq(table.concat(M.targeted, ","), "party2", "the first frame on screen")
+end)
+
+test("other buttons and combinations given the game's Target party member keep their place, by the frames now", function()
+	GamepadUnlockedKeysDB = { jobs = { ["CTRL-PADDUP"] = "TARGETPARTYMEMBER3", PADPADDLE1 = "JUMP" }, extraKeys = {}, plainKeys = {}, standIns = {} }
+	Load()
+	eq(M.userBindings["CTRL-PADDUP"], "CLICK GamepadUnlockedPartyPlace3:LeftButton", "the account's combination moves to Gamepad Unlocked's own button")
+	eq(M.userBindings.PADPADDLE1, "JUMP", "and nothing else changes")
 end)
 
 test("four jobs step through the party in a fight, skipping the places nobody is in", function()
 	local menus = UseMenus()
 	Load()
-	eq(GetBindingName(ns.Bindings.PARTY_COMMANDS.FREECONTROL_PARTYNEXT), "FreeControl: target next party member", "named for the Key Bindings screen")
+	eq(GetBindingName(ns.Bindings.PARTY_COMMANDS.GAMEPADUNLOCKED_PARTYNEXT), "Gamepad Unlocked: target next party member", "named for the Key Bindings screen")
 	ns.Options:OpenRoleMenu(ns.Buttons.action[2][1], 1, 2)
 	Pick(menus.last, "Target next party member")
-	eq(ns.Layout.GetRole(2, 1), "cmd:FREECONTROL_PARTYNEXT", "a button on the bar takes the job")
+	eq(ns.Layout.GetRole(2, 1), "cmd:GAMEPADUNLOCKED_PARTYNEXT", "a button on the bar takes the job")
 	local rows = ButtonRows()
 	rows["Paddle 1"]:GetScript("OnClick")(rows["Paddle 1"])
 	Pick(menus.last, "Target previous party member")
-	eq(M.userBindings.PADPADDLE1, "CLICK FreeControlPartyPrev:LeftButton", "and so does any other button, as a click on FreeControl's own")
-	truthy(ns.Bindings:IsOwnCommand(M.userBindings.PADPADDLE1), "which counts as one of FreeControl's commands")
-	truthy(ns.Options.Bind("PADPADDLE2", ns.Bindings.PARTY_COMMANDS.FREECONTROL_PARTYFIRST), "first")
-	truthy(ns.Options.Bind("PADPADDLE3", ns.Bindings.PARTY_COMMANDS.FREECONTROL_PARTYLAST), "last")
+	eq(M.userBindings.PADPADDLE1, "CLICK GamepadUnlockedPartyPrev:LeftButton", "and so does any other button, as a click on Gamepad Unlocked's own")
+	truthy(ns.Bindings:IsOwnCommand(M.userBindings.PADPADDLE1), "which counts as one of Gamepad Unlocked's commands")
+	truthy(ns.Options.Bind("PADPADDLE2", ns.Bindings.PARTY_COMMANDS.GAMEPADUNLOCKED_PARTYFIRST), "first")
+	truthy(ns.Options.Bind("PADPADDLE3", ns.Bindings.PARTY_COMMANDS.GAMEPADUNLOCKED_PARTYLAST), "last")
 
 	M.units = { party2 = true, party4 = true }
 	M.EnterCombat()
 	M.Tap("PADRTRIGGER")
-	eq(Binding("PADDLEFT"), "click:FreeControlPartyNext", "the bar button clicks the secure party button")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedPartyNext", "the bar button clicks the secure party button")
 	local function Targeted() return table.concat(M.targeted, ",") end
 	M.Tap("PADPADDLE1")
 	eq(Targeted(), "party4", "previous, with nobody picked yet, is the last member there is")
@@ -6188,7 +6252,7 @@ test("the player's own pick of layouts changes with the stance on the stance pag
 	Load()
 	local function Slot(set, index) return ns.Buttons:GetSlot(set, index) end
 	local caster = { [0] = Slot(0, 1), Slot(1, 1), Slot(2, 1), Slot(3, 1) }
-	SlashCmdList.FREECONTROL("stance custom lt both")
+	SlashCmdList.GAMEPADUNLOCKED("stance custom lt both")
 	eq(ns.db.stanceSet, "custom", "the choice is the player's own pick")
 	eq(ns.db.stanceLT and ns.db.stanceBoth and not ns.db.stanceRT and not ns.db.stanceMain, true, "the two layouts named, and no other")
 	truthy(Printed("Changes with your stance or form: LT set and LT %+ RT set, on page 1%."), "said back")
@@ -6200,17 +6264,17 @@ test("the player's own pick of layouts changes with the stance on the stance pag
 	eq(Slot(3, 1), 73 + (bar - 1) * 12, "the both-triggers set in the regular bar's stance slots")
 	eq(Slot(2, 1), caster[2], "the right set, not picked, stays as it is")
 	eq(Slot(0, 1), caster[0], "and so does Main")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slot(1, 1), caster[1] + 28, "page 2 is the same in every stance: the left set shows its page 2 slot")
 	eq(Slot(3, 1), caster[3] + 28, "and the both-triggers set too")
-	M.MouseClick(M.frames.FreeControlPageNext)
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slot(1, 1), 181 + 84 + (bar - 1) * 8, "back on page 1 the left set changes again")
 	M.ShapeshiftTo(nil)
 	M.LeaveCombat()
 
 	M.printed = {}
-	SlashCmdList.FREECONTROL("stance custom main lt rt both")
+	SlashCmdList.GAMEPADUNLOCKED("stance custom main lt rt both")
 	truthy(Printed("Only two of LT, RT and LT %+ RT can change with your stance or form"), "a third trigger set is said to be one too many")
 	eq(ns.db.stanceLT and ns.db.stanceRT and ns.db.stanceMain and not ns.db.stanceBoth, true, "and the last of the three is left out")
 end)
@@ -6226,28 +6290,28 @@ test("picked as a layout, Main changes with the form on the stance page alone", 
 	end
 	local caster = Slots(0)
 	M.ShapeshiftTo("Bear Form")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slots(0), "305 306 307 308 309 310 311 312", "with a ready-made choice Main changes on every page")
-	M.MouseClick(M.frames.FreeControlPageNext)
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	M.ShapeshiftTo(nil)
 
-	SlashCmdList.FREECONTROL("stance custom main")
+	SlashCmdList.GAMEPADUNLOCKED("stance custom main")
 	M.EnterCombat()
 	M.ShapeshiftTo("Bear Form")
 	eq(Slots(0), "305 306 307 308 309 310 311 312", "on the stance page Bear has its own eight")
-	eq(Binding("PAD1"), "click:FreeControlKey0_8", "and the form's button takes the key")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	eq(Binding("PAD1"), "click:GamepadUnlockedKey0_8", "and the form's button takes the key")
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(ns.Buttons:GetSlot(0, 1), 181 + 28, "on page 2 Main is the caster's page 2, bear or not")
 	eq(Binding("PAD1"), "cmd:JUMP", "with the caster's commands")
-	M.MouseClick(M.frames.FreeControlPageNext)
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slots(0), "305 306 307 308 309 310 311 312", "and back on page 1 it is Bear's again")
 	M.ShapeshiftTo(nil)
 	eq(Slots(0), caster, "out of the form, the caster's")
 	M.LeaveCombat()
 
-	SlashCmdList.FREECONTROL("stance custom rt")
+	SlashCmdList.GAMEPADUNLOCKED("stance custom rt")
 	M.ShapeshiftTo("Bear Form")
 	eq(Slots(0), caster, "with Main not picked it never changes")
 	M.ShapeshiftTo(nil)
@@ -6267,7 +6331,7 @@ test("the stance menu has a tick for each of the four layouts, which starts from
 		end)
 	end
 	Load()
-	SlashCmdList.FREECONTROL("stance rt")
+	SlashCmdList.GAMEPADUNLOCKED("stance rt")
 	local button = StanceButton()
 	eq(button:GetText(), "Main, RT", "the button names the layouts that change now")
 	button:GetScript("OnClick")(button)
@@ -6372,7 +6436,7 @@ test("a saved choice of one set becomes a tick, and a saved choice of nothing st
 	eq(ns.db.stanceSet, "custom", "the choice is the player's own pick now")
 	eq(ns.db.stanceRT and ns.db.stanceMain and not ns.db.stanceLT and not ns.db.stanceBoth, true, "the right set, and Main")
 	eq(Printed("D%-pad no longer"), false, "with no D-pad to speak of, nothing is said")
-	SlashCmdList.FREECONTROL("stance none")
+	SlashCmdList.GAMEPADUNLOCKED("stance none")
 	ns.db.stancePicked = false
 	ns.Refresh()
 	eq(ns.db.stanceSet, "custom", "nothing, turned into a pick")
@@ -6392,22 +6456,22 @@ test("a job belongs to the page it was given on: the same button is a plain slot
 
 	M.EnterCombat()
 	M.Tap("PADRTRIGGER")
-	eq(Binding("PADDLEFT"), "cmd:TARGETPARTYMEMBER1", "and the key runs it")
-	M.MouseClick(M.frames.FreeControlPageNext)
-	eq(Binding("PADDLEFT"), "click:FreeControlKey2_1", "on page 2, in a fight, the key is the slot's again")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedPartyPlace1", "and the key runs it")
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedKey2_1", "on page 2, in a fight, the key is the slot's again")
 	eq(button:IsShown() and not widget:IsShown(), true, "and the slot shows, not the job")
 	eq(ns.Buttons:GetSlot(2, 1), 181 + 28 + 12, "its page 2 slot")
 	M.used = {}
 	M.Tap("PADDLEFT")
 	eq(Used(), tostring(181 + 28 + 12), "which the key casts")
-	M.MouseClick(M.frames.FreeControlPageNext)
-	eq(Binding("PADDLEFT"), "click:FreeControlKey2_1", "page 3 is a slot too")
-	M.MouseClick(M.frames.FreeControlPageNext)
-	eq(Binding("PADDLEFT"), "cmd:TARGETPARTYMEMBER1", "back on page 1 the job is there again")
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedKey2_1", "page 3 is a slot too")
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedPartyPlace1", "back on page 1 the job is there again")
 	eq(widget:IsShown() and not button:IsShown(), true, "with its picture")
 	M.LeaveCombat()
 
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	ns.Options:OpenRoleMenu(button, 1, 2)
 	Pick(menus.last, "Target party member 2")
 	eq(ns.Layout.GetRole(2, 1, nil, 2), "cmd:TARGETPARTYMEMBER2", "page 2 can have a job of its own on the same button")
@@ -6428,9 +6492,9 @@ test("every job is for its page: turning the page, returning to the main layer a
 	Pick(menus.last, "Return to main layer")
 	ns.Options:OpenRoleMenu(ns.Buttons.action[2][3], 3, 2)
 	Pick(menus.last, "Mouse pointer on / off")
-	eq(ns.Layout.GetRole(2, 1, nil, 1), "cmd:FREECONTROL_NEXTPAGE", "turning the page, on page 1")
-	eq(ns.Layout.GetRole(2, 2, nil, 1), "cmd:FREECONTROL_RELEASELAYER", "returning to the main layer, on page 1")
-	eq(ns.Layout.GetRole(2, 3, nil, 1), "cmd:FREECONTROL_TOGGLECURSOR", "the mouse button, on page 1")
+	eq(ns.Layout.GetRole(2, 1, nil, 1), "cmd:GAMEPADUNLOCKED_NEXTPAGE", "turning the page, on page 1")
+	eq(ns.Layout.GetRole(2, 2, nil, 1), "cmd:GAMEPADUNLOCKED_RELEASELAYER", "returning to the main layer, on page 1")
+	eq(ns.Layout.GetRole(2, 3, nil, 1), "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "the mouse button, on page 1")
 	for page = 2, 3 do
 		for index = 1, 3 do
 			eq(ns.Layout.GetRole(2, index, nil, page), "action", ("button %d is a slot on page %d"):format(index, page))
@@ -6438,17 +6502,17 @@ test("every job is for its page: turning the page, returning to the main layer a
 	end
 	M.EnterCombat()
 	M.Tap("PADRTRIGGER")
-	eq(Binding("PADDRIGHT"), "click:FreeControlMouse", "page 1: the key is the mouse button")
+	eq(Binding("PADDRIGHT"), "click:GamepadUnlockedMouse", "page 1: the key is the mouse button")
 	M.Tap("PADDLEFT")
 	eq(ns.Layout.GetPage(), 2, "the job turns the page")
-	eq(Binding("PADDLEFT"), "click:FreeControlKey2_1", "and on page 2 the same key is a slot")
-	eq(Binding("PADDRIGHT"), "click:FreeControlKey2_3", "as is the one that was the mouse button")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedKey2_1", "and on page 2 the same key is a slot")
+	eq(Binding("PADDRIGHT"), "click:GamepadUnlockedKey2_3", "as is the one that was the mouse button")
 	M.LeaveCombat()
 end)
 
 test("jobs saved on a trigger layout by an older version are moved to page 1", function()
 	startOnAutomatic = false
-	Load(nil, { layerRoles = { [2] = { [1] = "cmd:TARGETPARTYMEMBER1" } }, roles = { "cmd:TARGETSELF", "cmd:FREECONTROL_NEXTPAGE" } })
+	Load(nil, { layerRoles = { [2] = { [1] = "cmd:TARGETPARTYMEMBER1" } }, roles = { "cmd:TARGETSELF", "cmd:GAMEPADUNLOCKED_NEXTPAGE" } })
 	eq(ns.Layout.GetRole(2, 1, nil, 1), "cmd:TARGETPARTYMEMBER1", "the job is on page 1")
 	eq(ns.Layout.GetRole(2, 1, nil, 2), "action", "and no longer on page 2")
 	eq(ns.Layout.GetRole(2, 1, nil, 3), "action", "or page 3")
@@ -6457,9 +6521,9 @@ test("jobs saved on a trigger layout by an older version are moved to page 1", f
 	eq(ns.Layout.GetRole(0, 1, nil, 2), "action", "and not on page 2")
 	eq(ns.Layout.GetRole(0, 8, nil, 1), "cmd:JUMP", "Jump, which the bar starts with, is on page 1")
 	eq(ns.Layout.GetRole(0, 8, nil, 3), "action", "and its button is a slot on page 3")
-	eq(ns.Layout.GetRole(0, 2, nil, 1), "cmd:FREECONTROL_NEXTPAGE", "a button that turned the page does so on page 1")
+	eq(ns.Layout.GetRole(0, 2, nil, 1), "cmd:GAMEPADUNLOCKED_NEXTPAGE", "a button that turned the page does so on page 1")
 	eq(ns.Layout.GetRole(0, 2, nil, 2), "action", "and is a slot on page 2")
-	eq(ns.Layout.GetRole(0, 6, nil, 1), "cmd:FREECONTROL_TOGGLECURSOR", "the mouse button is on page 1")
+	eq(ns.Layout.GetRole(0, 6, nil, 1), "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "the mouse button is on page 1")
 	eq(ns.Layout.GetRole(0, 6, nil, 2), "action", "and not on page 2")
 	eq(next(ns.db.pageRoles[2] or {}), nil, "page 2 has no job at all")
 	eq(next(ns.db.pageRoles[3] or {}), nil, "nor page 3")
@@ -6488,35 +6552,35 @@ test("out of the box Main's jobs are on page 1, and on the other pages those but
 	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "Interact")
 	eq(Binding("PAD2"), "cmd:TOGGLEGAMEMENU", "the game menu")
 	eq(Binding("PAD1"), "cmd:JUMP", "Jump")
-	eq(Binding("PAD4"), "click:FreeControlMouse", "and the mouse button")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "and the mouse button")
 
 	M.EnterCombat()
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slots(), "209 210 211 212 17 18 19 20", "page 2: all four face buttons are slots, with slots of their own")
-	eq(Binding("PAD1"), "click:FreeControlKey0_8", "the Jump button casts its slot there")
-	eq(Binding("PAD4"), "click:FreeControlKey0_6", "and the mouse button is a slot too: it was given on page 1")
+	eq(Binding("PAD1"), "click:GamepadUnlockedKey0_8", "the Jump button casts its slot there")
+	eq(Binding("PAD4"), "click:GamepadUnlockedKey0_6", "and the mouse button is a slot too: it was given on page 1")
 	M.used = {}
 	M.Tap("PAD1")
 	eq(Used(), "20", "the key casts it")
 	eq(ns.Buttons.role[8]:IsShown(), false, "with no picture of Jump over it")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slots(), "237 238 239 240 21 22 23 24", "page 3 likewise")
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slots(), "181 182 183 184 - - - -", "and page 1 has its jobs back")
 	eq(Binding("PAD1"), "cmd:JUMP", "Jump among them")
-	eq(Binding("PAD4"), "click:FreeControlMouse", "and the mouse button")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "and the mouse button")
 	eq(ns.Buttons.role[8]:IsShown(), true, "with its picture")
 	M.LeaveCombat()
 	eq(#ns.Bindings:FindProblems(), 0, "a page without a mouse button is nothing to report: page 1 has one")
 
-	SlashCmdList.FREECONTROL("mouse off")
-	eq(Binding("PAD4"), "click:FreeControlKey0_6", "with mouse mode off the mouse button is a slot on page 1")
-	SlashCmdList.FREECONTROL("mouse on")
-	eq(Binding("PAD4"), "click:FreeControlMouse", "and with it on again it is back, on page 1")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
+	eq(Binding("PAD4"), "click:GamepadUnlockedKey0_6", "with mouse mode off the mouse button is a slot on page 1")
+	SlashCmdList.GAMEPADUNLOCKED("mouse on")
+	eq(Binding("PAD4"), "click:GamepadUnlockedMouse", "and with it on again it is back, on page 1")
 	eq(ns.Layout.GetRole(0, 6, nil, 2), "action", "and on no other page")
 
 	local menus = UseMenus()
-	M.MouseClick(M.frames.FreeControlPageNext)
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	ns.Options:OpenRoleMenu(ns.Buttons.action[0][8], 8)
 	Pick(menus.last, "Jump")
 	eq(Binding("PAD1"), "cmd:JUMP", "a page can be given Jump of its own")
@@ -6524,7 +6588,7 @@ test("out of the box Main's jobs are on page 1, and on the other pages those but
 end)
 
 ---------------------------------------------------------------------------
--- The chat keyboard and the quick phrases (FreeControl/Chat)
+-- The chat keyboard and the quick phrases (GamepadUnlocked/Chat)
 ---------------------------------------------------------------------------
 -- The keyboard is one whole keyboard (QWERTY here) with a highlight that starts on G, the middle
 -- of the second row. The D-pad moves it, A types the key it is on, X deletes, Y sends, B empties
@@ -6541,16 +6605,16 @@ test("the chat keyboard opens with the chat: the D-pad moves, A types, X deletes
 	Load()
 	local chat = ns.Chat
 	eq(chat:IsOpen(), false, "nothing on screen before the chat is opened")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "the trigger is the bar's")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "the trigger is the bar's")
 	eq(GetCVar("GamePadEmulateCtrl"), "PADLSHOULDER", "and the left bumper is the game's stand-in for Ctrl")
 
 	M.OpenChat()
 	eq(chat:IsOpen(), true, "the keyboard comes up with the chat")
-	eq(Binding("PAD1"), "click:FreeControlChatPadPAD1", "A is the keyboard's")
-	eq(Binding("PAD3"), "click:FreeControlChatPadPAD3", "and X")
-	eq(Binding("PAD4"), "click:FreeControlChatSend", "Y sends")
-	eq(Binding("PADDLEFT"), "click:FreeControlChatPadPADDLEFT", "the D-pad moves the highlight")
-	eq(Binding("PADLSHOULDER"), "click:FreeControlChatPadPADLSHOULDER", "the bumpers are the channels")
+	eq(Binding("PAD1"), "click:GamepadUnlockedChatPadPAD1", "A is the keyboard's")
+	eq(Binding("PAD3"), "click:GamepadUnlockedChatPadPAD3", "and X")
+	eq(Binding("PAD4"), "click:GamepadUnlockedChatSend", "Y sends")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedChatPadPADDLEFT", "the D-pad moves the highlight")
+	eq(Binding("PADLSHOULDER"), "click:GamepadUnlockedChatPadPADLSHOULDER", "the bumpers are the channels")
 	eq(Binding("PADLTRIGGER"), nil, "the bar has let go of its triggers")
 	eq(ns.Bindings:IsSuspended(), true, "and of everything else, until the keyboard closes")
 	eq(GetCVar("GamePadEmulateCtrl"), "none", "the bumper is no stand-in while the keyboard has it")
@@ -6610,7 +6674,7 @@ test("the chat keyboard opens with the chat: the D-pad moves, A types, X deletes
 	M.KeyUp("PAD2")
 	eq(chat:IsOpen(), false, "the keyboard is gone")
 	eq(ChatFrame1EditBox:HasFocus(), false, "and so is the chat, as Escape would have closed it")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "the trigger is the bar's again")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "the trigger is the bar's again")
 	eq(Binding("PAD1"), "cmd:JUMP", "and A does what it does on the bar")
 	eq(ns.Bindings:IsSuspended(), false, "the bar has its buttons back")
 	eq(GetCVar("GamePadEmulateCtrl"), "PADLSHOULDER", "the bumper is the game's stand-in again")
@@ -6667,12 +6731,12 @@ test("the keyboard suggests words above the keys, and learns the player's own", 
 	Taps("PADDUP", "PAD1")
 	eq(chat:GetText(), "zugzug ", "and can be taken")
 	eq(chat.state.suggestions[1], "lok", "with the word that followed it next")
-	eq(FreeControlChatDB.words.zugzug, 1, "the words learned are in the account's file")
+	eq(GamepadUnlockedChatDB.words.zugzug, 1, "the words learned are in the account's file")
 
-	chat:SetText("/fc s")
-	eq(chat.state.suggestions[1], "/fc status", "a slash command is completed too")
-	SlashCmdList.FREECONTROL("keyboard forget")
-	eq(ns.Chat.db.words.zugzug, nil, "/fc keyboard forget empties what was learned")
+	chat:SetText("/gpu s")
+	eq(chat.state.suggestions[1], "/gpu status", "a slash command is completed too")
+	SlashCmdList.GAMEPADUNLOCKED("keyboard forget")
+	eq(ns.Chat.db.words.zugzug, nil, "/gpu keyboard forget empties what was learned")
 end)
 
 test("the keyboard comes back to the channel last written on, the next session too", function()
@@ -6701,7 +6765,7 @@ test("the keyboard comes back to the channel last written on, the next session t
 
 	-- The next session: nothing is left in memory, only what was saved.
 	chat.sticky, chat.stickyBase = nil, nil
-	OtherCharacter(FreeControlCharacterDB)
+	OtherCharacter(GamepadUnlockedCharacterDB)
 	M.OpenChat()
 	eq(chat:GetChatAttr("chatType"), "GUILD", "and it is the guild again after logging in")
 	M.Tap("PAD2")
@@ -6749,17 +6813,17 @@ test("no chat keyboard in a fight, and it is back afterwards", function()
 	eq(chat:IsOpen(), true, "open")
 	M.EnterCombat()
 	eq(chat:IsOpen(), false, "closed as the fight starts")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "the triggers are the bar's for the fight")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "the triggers are the bar's for the fight")
 	eq(Binding("PAD1"), "cmd:JUMP", "and its buttons")
 	M.Tap("PADRTRIGGER")
 	eq(ns.Bindings:GetActiveSet(), 2, "which select their set")
 	M.Tap("PADRTRIGGER")
-	M.frames.FreeControlChatToggle:GetScript("OnClick")(M.frames.FreeControlChatToggle, "LeftButton", true)
+	M.frames.GamepadUnlockedChatToggle:GetScript("OnClick")(M.frames.GamepadUnlockedChatToggle, "LeftButton", true)
 	eq(chat:IsOpen(), false, "the Chat keyboard job does nothing in a fight")
 	eq(M.errors[#M.errors], "Not possible in combat", "and says why")
 	M.LeaveCombat()
 	eq(chat:IsOpen(), true, "the chat is still being typed in when the fight ends: the keyboard is back")
-	eq(Binding("PAD1"), "click:FreeControlChatPadPAD1", "with its keys")
+	eq(Binding("PAD1"), "click:GamepadUnlockedChatPadPAD1", "with its keys")
 	eq(Binding("PADLTRIGGER"), nil, "and the bar out of the way again")
 end)
 
@@ -6769,23 +6833,23 @@ test("a window opened from a trigger's layer keeps the controller when the trigg
 	local phrases = chat.Phrases
 	-- Triggers that are held, not toggled: letting one go makes the bar bind its buttons again.
 	ns.db.toggleLayers = false
-	ns.Layout.SetRole(1, 1, "cmd:FREECONTROL_PHRASES")
-	ns.Layout.SetRole(1, 3, "cmd:FREECONTROL_CHATKEYBOARD")
+	ns.Layout.SetRole(1, 1, "cmd:GAMEPADUNLOCKED_PHRASES")
+	ns.Layout.SetRole(1, 3, "cmd:GAMEPADUNLOCKED_CHATKEYBOARD")
 	ns.RequestRefresh()
 	M.KeyDown("PADLTRIGGER")
-	eq(Binding("PADDLEFT"), "click:FreeControlPhrasesToggle", "LT + D-pad Left is Quick phrases")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedPhrasesToggle", "LT + D-pad Left is Quick phrases")
 	M.KeyDown("PADDLEFT")
 	eq(phrases:IsOpen(), true, "which opens the window")
 	M.KeyUp("PADDLEFT")
 	M.KeyUp("PADLTRIGGER")
 	M.Advance(0.05)
-	eq(Binding("PADDLEFT"), "click:FreeControlPhrasesPadPADDLEFT", "the D-pad is the window's, trigger let go or not")
-	eq(Binding("PAD1"), "click:FreeControlPhrasesSend", "and A")
-	eq(Binding("PAD2"), "click:FreeControlPhrasesPadPAD2", "and B")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedPhrasesPadPADDLEFT", "the D-pad is the window's, trigger let go or not")
+	eq(Binding("PAD1"), "click:GamepadUnlockedPhrasesSend", "and A")
+	eq(Binding("PAD2"), "click:GamepadUnlockedPhrasesPadPAD2", "and B")
 	Taps("PADDRIGHT", "PAD1")
 	eq(LastSent().text, "Nice one", "the D-pad picks and A sends")
 	eq(phrases:IsOpen(), false, "closed")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "the bar is back")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "the bar is back")
 	eq(ns.Bindings:GetActiveSet(), 0, "on its main layer")
 
 	M.KeyDown("PADLTRIGGER")
@@ -6794,7 +6858,7 @@ test("a window opened from a trigger's layer keeps the controller when the trigg
 	M.KeyUp("PADDRIGHT")
 	M.KeyUp("PADLTRIGGER")
 	eq(chat:IsOpen(), true, "LT + D-pad Right opens the keyboard")
-	eq(Binding("PAD1"), "click:FreeControlChatPadPAD1", "whose keys stay its own too")
+	eq(Binding("PAD1"), "click:GamepadUnlockedChatPadPAD1", "whose keys stay its own too")
 	Taps("PAD1", "PAD4")
 	eq(LastSent().text, "g", "typed and sent")
 	Taps("PAD2")
@@ -6816,13 +6880,13 @@ test("the bar's settings applied while the keyboard is open wait for it to close
 	Load()
 	local chat = ns.Chat
 	M.OpenChat()
-	SlashCmdList.FREECONTROL("key 1 PADPADDLE4")
+	SlashCmdList.GAMEPADUNLOCKED("key 1 PADPADDLE4")
 	eq(Binding("PADLTRIGGER"), nil, "the bar binds nothing under the keyboard")
 	eq(Binding("PADPADDLE4"), nil, "not even a key the keyboard does not use")
-	eq(Binding("PAD1"), "click:FreeControlChatPadPAD1", "the keyboard keeps its keys")
+	eq(Binding("PAD1"), "click:GamepadUnlockedChatPadPAD1", "the keyboard keeps its keys")
 	M.Tap("PAD2")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "the triggers are the bar's once it closes")
-	eq(Binding("PADPADDLE4"), "click:FreeControlKey0_1", "with the setting that was changed meanwhile")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "the triggers are the bar's once it closes")
+	eq(Binding("PADPADDLE4"), "click:GamepadUnlockedKey0_1", "with the setting that was changed meanwhile")
 end)
 
 test("the mouse pointer is put away when the keyboard opens", function()
@@ -6836,7 +6900,7 @@ test("the mouse pointer is put away when the keyboard opens", function()
 	eq(M.cursorControl, false, "the stick no longer steers the pointer")
 	M.Advance(0.02)
 	M.Advance(0.25)
-	eq(Binding("PAD1"), "click:FreeControlChatPadPAD1", "and the keyboard has its keys")
+	eq(Binding("PAD1"), "click:GamepadUnlockedChatPadPAD1", "and the keyboard has its keys")
 	Taps("PADDRIGHT", "PAD1")
 	eq(chat:GetText(), "h", "which type")
 	eq(#M.clicks, 0, "no mouse click came of it")
@@ -6845,28 +6909,28 @@ end)
 test("Chat keyboard and Quick phrases are jobs for a button, on the bar or off it", function()
 	Load()
 	local chat = ns.Chat
-	ns.Layout.SetRole(0, 1, "cmd:FREECONTROL_CHATKEYBOARD")
+	ns.Layout.SetRole(0, 1, "cmd:GAMEPADUNLOCKED_CHATKEYBOARD")
 	ns.RequestRefresh()
-	eq(Binding("PADDLEFT"), "click:FreeControlChatToggle", "the job on a button of the bar")
-	eq((ns.Layout.GetCommandInfo("FREECONTROL_CHATKEYBOARD")), "Chat keyboard", "by its name")
-	truthy(FileExists("FreeControl/Art/Role-Chat.tga"), "with a picture")
-	truthy(FileExists("FreeControl/Art/Role-Phrases.tga"), "and one for the phrases")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedChatToggle", "the job on a button of the bar")
+	eq((ns.Layout.GetCommandInfo("GAMEPADUNLOCKED_CHATKEYBOARD")), "Chat keyboard", "by its name")
+	truthy(FileExists("GamepadUnlocked/Art/Role-Chat.tga"), "with a picture")
+	truthy(FileExists("GamepadUnlocked/Art/Role-Phrases.tga"), "and one for the phrases")
 	M.Tap("PADDLEFT")
 	M.Advance(0)
 	eq(chat:IsOpen(), true, "the button opens the chat with the keyboard")
 	eq(ChatFrame1EditBox:HasFocus(), true, "the chat is being typed in")
-	eq(Binding("PADDLEFT"), "click:FreeControlChatPadPADDLEFT", "the button is the keyboard's while it is open")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedChatPadPADDLEFT", "the button is the keyboard's while it is open")
 	M.Tap("PAD2")
-	eq(Binding("PADDLEFT"), "click:FreeControlChatToggle", "and has its job back after")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedChatToggle", "and has its job back after")
 
-	ns.Options.Bind("PADPADDLE1", ns.Bindings.CHAT_COMMANDS.FREECONTROL_PHRASES)
-	eq(M.userBindings.PADPADDLE1, "CLICK FreeControlPhrasesToggle:LeftButton", "the other job on a paddle, as a key binding")
+	ns.Options.Bind("PADPADDLE1", ns.Bindings.CHAT_COMMANDS.GAMEPADUNLOCKED_PHRASES)
+	eq(M.userBindings.PADPADDLE1, "CLICK GamepadUnlockedPhrasesToggle:LeftButton", "the other job on a paddle, as a key binding")
 	M.Tap("PADPADDLE1")
 	eq(chat.Phrases:IsOpen(), true, "the paddle opens the quick phrases")
 	M.Tap("PADPADDLE1")
 	eq(chat.Phrases:IsOpen(), false, "and closes them")
 
-	ns.Options.Bind("PADPADDLE2", ns.Bindings.CHAT_COMMANDS.FREECONTROL_CHATKEYBOARD)
+	ns.Options.Bind("PADPADDLE2", ns.Bindings.CHAT_COMMANDS.GAMEPADUNLOCKED_CHATKEYBOARD)
 	M.Tap("PADPADDLE2")
 	M.Advance(0)
 	eq(chat:IsOpen(), true, "a paddle opens the keyboard")
@@ -6879,12 +6943,12 @@ test("quick phrases: the D-pad or the stick picks, the bumpers change the channe
 	Load()
 	local phrases = ns.Chat.Phrases
 	M.inGroup = true
-	SlashCmdList.FREECONTROL("phrases")
+	SlashCmdList.GAMEPADUNLOCKED("phrases")
 	M.Advance(0.1)
-	eq(phrases:IsOpen(), true, "/fc phrases opens the window")
+	eq(phrases:IsOpen(), true, "/gpu phrases opens the window")
 	eq(phrases.channel, "p", "in a party it starts on the party's channel")
-	eq(Binding("PAD1"), "click:FreeControlPhrasesSend", "A sends")
-	eq(Binding("PADDRIGHT"), "click:FreeControlPhrasesPadPADDRIGHT", "the D-pad picks")
+	eq(Binding("PAD1"), "click:GamepadUnlockedPhrasesSend", "A sends")
+	eq(Binding("PADDRIGHT"), "click:GamepadUnlockedPhrasesPadPADDRIGHT", "the D-pad picks")
 	eq(Binding("PADLTRIGGER"), nil, "the bar has let go of the controller")
 	M.Tap("PAD1")
 	eq(LastSent().text, "gg", "the first phrase")
@@ -6892,7 +6956,7 @@ test("quick phrases: the D-pad or the stick picks, the bumpers change the channe
 	eq(#M.sent, 1, "once")
 	eq(phrases:IsOpen(), false, "and the window closes")
 	eq(Binding("PAD1"), "cmd:JUMP", "A is the bar's again")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "with its triggers")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "with its triggers")
 
 	phrases:Toggle()
 	M.Tap("PADDRIGHT")
@@ -6941,8 +7005,8 @@ test("quick phrases: a phrase is rewritten with the keyboard, and the defaults c
 	M.Tap("PAD3")
 	eq(chat:IsOpen(), true, "X brings the keyboard up to write the phrase")
 	eq(chat:GetText(), "gg", "holding the phrase as it is")
-	eq(Binding("PAD4"), "click:FreeControlChatPrompt", "Y confirms")
-	eq(Binding("PAD1"), "click:FreeControlChatPadPAD1", "A types")
+	eq(Binding("PAD4"), "click:GamepadUnlockedChatPrompt", "Y confirms")
+	eq(Binding("PAD1"), "click:GamepadUnlockedChatPadPAD1", "A types")
 	M.Tap("PAD1")
 	eq(chat:GetText(), "ggg", "a letter added")
 	M.Tap("PAD4")
@@ -6971,7 +7035,7 @@ test("quick phrases: a phrase is rewritten with the keyboard, and the defaults c
 	M.Tap("PAD4")
 	eq(LastSent().text, "ggg", "which Y sends")
 	eq(chat:IsOpen(), false, "and that closes a keyboard that is on no chat")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "the bar has the controller back")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "the bar has the controller back")
 
 	phrases:Reset()
 	eq(chat.db.settings.phrases, nil, "the defaults are back, and nothing is saved again")
@@ -7007,18 +7071,18 @@ test("the phrases' bubble at the end of the suggestions opens them from the keyb
 	eq(phrases:IsOpen(), false, "closes the window")
 	eq(chat:IsOpen(), false, "the keyboard")
 	eq(ChatFrame1EditBox:HasFocus(), false, "and the chat")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "and the bar has the controller back")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "and the bar has the controller back")
 end)
 
-test("the chat keyboard stays away when it is switched off, when FreeControl is, and under the Gamepad UI", function()
+test("the chat keyboard stays away when it is switched off, when Gamepad Unlocked is, and under the Gamepad UI", function()
 	Load()
 	local chat = ns.Chat
-	SlashCmdList.FREECONTROL("keyboard off")
+	SlashCmdList.GAMEPADUNLOCKED("keyboard off")
 	M.OpenChat()
-	eq(chat:IsOpen(), false, "/fc keyboard off: the chat opens without it")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "and the keys are left alone")
+	eq(chat:IsOpen(), false, "/gpu keyboard off: the chat opens without it")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "and the keys are left alone")
 	ChatFrame1EditBox:GetScript("OnEscapePressed")(ChatFrame1EditBox)
-	M.frames.FreeControlChatToggle:GetScript("OnClick")(M.frames.FreeControlChatToggle, "LeftButton", true)
+	M.frames.GamepadUnlockedChatToggle:GetScript("OnClick")(M.frames.GamepadUnlockedChatToggle, "LeftButton", true)
 	M.Advance(0)
 	eq(chat:IsOpen(), false, "the job does nothing either")
 	truthy(Printed("chat keyboard is switched off"), "and says so")
@@ -7026,22 +7090,22 @@ test("the chat keyboard stays away when it is switched off, when FreeControl is,
 	eq(chat.Phrases:IsOpen(), true, "the quick phrases are still there")
 	chat.Phrases:Toggle()
 
-	SlashCmdList.FREECONTROL("keyboard on")
+	SlashCmdList.GAMEPADUNLOCKED("keyboard on")
 	chat.db.settings.autoOpen = false
 	M.OpenChat()
 	eq(chat:IsOpen(), false, "Open with the chat unticked: a chat opened by hand has no keyboard")
-	M.frames.FreeControlChatToggle:GetScript("OnClick")(M.frames.FreeControlChatToggle, "LeftButton", true)
+	M.frames.GamepadUnlockedChatToggle:GetScript("OnClick")(M.frames.GamepadUnlockedChatToggle, "LeftButton", true)
 	eq(chat:IsOpen(), true, "the job brings it up on that chat")
 	M.Tap("PAD2")
 	chat.db.settings.autoOpen = true
 
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	M.OpenChat()
-	eq(chat:IsOpen(), false, "FreeControl switched off: no keyboard")
+	eq(chat:IsOpen(), false, "Gamepad Unlocked switched off: no keyboard")
 	chat.Phrases:Toggle()
 	eq(chat.Phrases:IsOpen(), false, "and no phrases")
 	ChatFrame1EditBox:GetScript("OnEscapePressed")(ChatFrame1EditBox)
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	M.OpenChat()
 	eq(chat:IsOpen(), true, "back with it")
 end)
@@ -7050,7 +7114,7 @@ test("under the Gamepad UI the chat keyboard is idle like the rest", function()
 	M.gamepadUI = true
 	Load()
 	M.OpenChat()
-	eq(ns.Chat:IsOpen(), false, "FreeControl stands down there, and so does its keyboard")
+	eq(ns.Chat:IsOpen(), false, "Gamepad Unlocked stands down there, and so does its keyboard")
 	eq(M.bindings.PAD1, nil, "no key is taken")
 end)
 
@@ -7058,23 +7122,23 @@ test("the Chat settings page: the keyboard, its place and size, the words and th
 	local menus = UseMenus()
 	Load()
 	local chat = ns.Chat
-	SlashCmdList.FREECONTROL("chat")
-	eq(M.opened[#M.opened], "Chat", "/fc chat opens the page")
+	SlashCmdList.GAMEPADUNLOCKED("chat")
+	eq(M.opened[#M.opened], "Chat", "/gpu chat opens the page")
 	Open(ns.Options.chatPanel)
-	SlashCmdList.FREECONTROL("keyboard scale 1.5")
+	SlashCmdList.GAMEPADUNLOCKED("keyboard scale 1.5")
 	eq(chat.db.settings.scale, 1.5, "its size")
-	SlashCmdList.FREECONTROL("keyboard scale 9")
+	SlashCmdList.GAMEPADUNLOCKED("keyboard scale 9")
 	eq(chat.db.settings.scale, 2, "within its range")
-	SlashCmdList.FREECONTROL("keyboard reset")
+	SlashCmdList.GAMEPADUNLOCKED("keyboard reset")
 	eq(chat.db.settings.scale, 1, "and back to its own")
-	SlashCmdList.FREECONTROL("keyboard unlock")
+	SlashCmdList.GAMEPADUNLOCKED("keyboard unlock")
 	M.Advance(0)
 	eq(chat.db.settings.locked, false, "unlocked")
 	eq(chat:IsOpen(), true, "and shown, to be dragged into place")
 	eq(chat.frame.grip:IsShown(), true, "by its grip")
 	M.Tap("PAD2")
 	eq(chat:IsOpen(), false, "B closes a keyboard that is on no chat")
-	SlashCmdList.FREECONTROL("keyboard lock")
+	SlashCmdList.GAMEPADUNLOCKED("keyboard lock")
 	eq(chat.db.settings.locked, true, "locked again")
 
 	chat.db.settings.kbLayout = "azerty"
@@ -7094,7 +7158,7 @@ test("the Chat settings page: the keyboard, its place and size, the words and th
 end)
 
 test("a saved chat file that was edited by hand does not stop the keyboard", function()
-	FreeControlChatDB = { settings = { scale = 40, kbLayout = "nonsense", lang = "xx", modules = "yes", phrases = { rows = "no" } }, words = "none", pos = 3 }
+	GamepadUnlockedChatDB = { settings = { scale = 40, kbLayout = "nonsense", lang = "xx", modules = "yes", phrases = { rows = "no" } }, words = "none", pos = 3 }
 	Load(nil, { chatChannel = { chatType = 5 } })
 	local chat = ns.Chat
 	eq(chat.db.settings.scale, 1, "a size out of range is the default")
@@ -7121,11 +7185,11 @@ test("every picture the chat keyboard and the phrases ask for is a file in Chat/
 		chat.Phrases:Toggle()
 		chat.Phrases:Toggle()
 	end
-	local prefix = "Interface\\AddOns\\FreeControl\\Chat\\Textures\\"
+	local prefix = "Interface\\AddOns\\GamepadUnlocked\\Chat\\Textures\\"
 	local count = 0
 	for texture in pairs(M.textures) do
 		if texture:sub(1, #prefix) == prefix then
-			local file = "FreeControl/Chat/Textures/" .. texture:sub(#prefix + 1) .. ".tga"
+			local file = "GamepadUnlocked/Chat/Textures/" .. texture:sub(#prefix + 1) .. ".tga"
 			truthy(FileExists(file), "the file for " .. texture .. " (" .. file .. ")")
 			count = count + 1
 		end
@@ -7133,7 +7197,7 @@ test("every picture the chat keyboard and the phrases ask for is a file in Chat/
 	truthy(count >= 15, "pictures asked for: " .. count)
 	-- And none is shipped that nothing asks for.
 	for _, name in ipairs({ "ck_wheel_bg_8", "ck_dw_hub", "ck_sk_cursor" }) do
-		eq(FileExists("FreeControl/Chat/Textures/" .. name .. ".tga"), false, "the old keyboards' " .. name .. " is gone")
+		eq(FileExists("GamepadUnlocked/Chat/Textures/" .. name .. ".tga"), false, "the old keyboards' " .. name .. " is gone")
 	end
 end)
 
@@ -7147,11 +7211,11 @@ end
 test("invite, ask to join and leave the party are jobs that run the macro a player would write, in a fight too", function()
 	Load()
 	M.target = "Friend"
-	ns.Layout.SetRole(0, 1, "cmd:FREECONTROL_INVITE")
-	ns.Layout.SetRole(0, 2, "cmd:FREECONTROL_REQUESTINVITE")
-	ns.Layout.SetRole(0, 3, "cmd:FREECONTROL_LEAVEPARTY")
+	ns.Layout.SetRole(0, 1, "cmd:GAMEPADUNLOCKED_INVITE")
+	ns.Layout.SetRole(0, 2, "cmd:GAMEPADUNLOCKED_REQUESTINVITE")
+	ns.Layout.SetRole(0, 3, "cmd:GAMEPADUNLOCKED_LEAVEPARTY")
 	ns.RequestRefresh()
-	eq(Binding("PADDLEFT"), "click:FreeControlGroupInvite", "Invite target on a button of the bar")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedGroupInvite", "Invite target on a button of the bar")
 	M.Tap("PADDLEFT")
 	eq(LastLine(), "/invite", "runs /invite, which invites the target")
 	eq(#M.macroLines, 1, "once for a press and its release")
@@ -7166,18 +7230,18 @@ test("invite, ask to join and leave the party are jobs that run the macro a play
 	eq(LastLine(), "/run C_PartyInfo.LeaveParty()", "the same way")
 	M.LeaveCombat()
 
-	ns.Options.Bind("PADPADDLE1", ns.Bindings.GROUP_COMMANDS.FREECONTROL_INVITE)
-	eq(M.userBindings.PADPADDLE1, "CLICK FreeControlGroupInvite:LeftButton", "and they go on any other button, as key bindings")
+	ns.Options.Bind("PADPADDLE1", ns.Bindings.GROUP_COMMANDS.GAMEPADUNLOCKED_INVITE)
+	eq(M.userBindings.PADPADDLE1, "CLICK GamepadUnlockedGroupInvite:LeftButton", "and they go on any other button, as key bindings")
 	M.Tap("PADPADDLE1")
 	eq(#M.macroLines, 7, "which run them too")
 	for _, job in ipairs(ns.Layout.GROUP_JOBS) do
-		truthy(FileExists("FreeControl/Art/" .. job[3] .. ".tga"), "a picture for " .. job[2])
+		truthy(FileExists("GamepadUnlocked/Art/" .. job[3] .. ".tga"), "a picture for " .. job[2])
 	end
 end)
 
 test("invite or ask to join: the one that applies out of combat, both lines in a fight", function()
 	Load()
-	ns.Layout.SetRole(0, 1, "cmd:FREECONTROL_INVITEORREQUEST")
+	ns.Layout.SetRole(0, 1, "cmd:GAMEPADUNLOCKED_INVITEORREQUEST")
 	ns.RequestRefresh()
 	M.target = "Loner"
 	M.Tap("PADDLEFT")
@@ -7208,9 +7272,9 @@ end)
 
 test("Target's menu opens the game's own menu for the target, and brings the pointer out to work it", function()
 	Load()
-	ns.Layout.SetRole(0, 1, "cmd:FREECONTROL_TARGETMENU")
+	ns.Layout.SetRole(0, 1, "cmd:GAMEPADUNLOCKED_TARGETMENU")
 	ns.RequestRefresh()
-	eq(Binding("PADDLEFT"), "click:FreeControlGroupMenu", "the job on a button of the bar")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedGroupMenu", "the job on a button of the bar")
 	M.target = "Friend"
 	M.Tap("PADDLEFT")
 	M.Advance(0.02)
@@ -7224,7 +7288,7 @@ test("Target's menu opens the game's own menu for the target, and brings the poi
 	eq(#M.menusOpened, 2, "in a fight too")
 	M.LeaveCombat()
 
-	SlashCmdList.FREECONTROL("mouse off")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
 	M.GameHidesPointer()
 	M.Tap("PADDLEFT")
 	M.Advance(0.02)
@@ -7235,9 +7299,9 @@ end)
 
 test("Accept group invite or request says yes to the game's question about a group, and to no other", function()
 	Load()
-	ns.Layout.SetRole(0, 1, "cmd:FREECONTROL_ACCEPTGROUP")
+	ns.Layout.SetRole(0, 1, "cmd:GAMEPADUNLOCKED_ACCEPTGROUP")
 	ns.RequestRefresh()
-	eq(Binding("PADDLEFT"), "click:FreeControlGroupAccept", "the job on a button of the bar")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedGroupAccept", "the job on a button of the bar")
 	M.Tap("PADDLEFT")
 	eq(#M.popupAnswers, 0, "with nothing asked it does nothing")
 	M.Ask("DELETE_ITEM")
@@ -7253,7 +7317,7 @@ test("Accept group invite or request says yes to the game's question about a gro
 	M.Tap("PADDLEFT")
 	eq(M.popupAnswers[2].which, "GROUP_INVITE_CONFIRMATION", "and so is someone asking to join, in a fight too")
 	M.LeaveCombat()
-	truthy(FileExists("FreeControl/Art/Role-Accept.tga"), "the job has a picture")
+	truthy(FileExists("GamepadUnlocked/Art/Role-Accept.tga"), "the job has a picture")
 end)
 test("every page has thirty-two slots of its own: eight for Main and eight for each trigger set, none shared", function()
 	Load({ roles = { "action", "action", "action", "action", "action", "action", "action", "action" }, mouseStep = 2, mouseMode = false })
@@ -7273,11 +7337,11 @@ test("every page has thirty-two slots of its own: eight for Main and eight for e
 end)
 test("Need, Greed and Pass answer the items being rolled for, one at a press", function()
 	Load()
-	ns.Layout.SetRole(0, 1, "cmd:FREECONTROL_ROLLNEED")
-	ns.Layout.SetRole(0, 2, "cmd:FREECONTROL_ROLLGREED")
-	ns.Layout.SetRole(0, 3, "cmd:FREECONTROL_ROLLPASS")
+	ns.Layout.SetRole(0, 1, "cmd:GAMEPADUNLOCKED_ROLLNEED")
+	ns.Layout.SetRole(0, 2, "cmd:GAMEPADUNLOCKED_ROLLGREED")
+	ns.Layout.SetRole(0, 3, "cmd:GAMEPADUNLOCKED_ROLLPASS")
 	ns.RequestRefresh()
-	eq(Binding("PADDLEFT"), "click:FreeControlLootNeed", "Need on a button of the bar")
+	eq(Binding("PADDLEFT"), "click:GamepadUnlockedLootNeed", "Need on a button of the bar")
 	local function Made()
 		local out = {}
 		for index, made in ipairs(M.rollsMade) do out[index] = made.id .. ":" .. made.kind end
@@ -7303,18 +7367,18 @@ test("Need, Greed and Pass answer the items being rolled for, one at a press", f
 	M.Tap("PADDRIGHT")
 	eq(Made(), "11:1 12:2 13:0", "every item answered: nothing more to do")
 
-	ns.Options.Bind("PADPADDLE1", ns.Bindings.LOOT_COMMANDS.FREECONTROL_ROLLPASS)
-	eq(M.userBindings.PADPADDLE1, "CLICK FreeControlLootPass:LeftButton", "the jobs go on any other button too")
+	ns.Options.Bind("PADPADDLE1", ns.Bindings.LOOT_COMMANDS.GAMEPADUNLOCKED_ROLLPASS)
+	eq(M.userBindings.PADPADDLE1, "CLICK GamepadUnlockedLootPass:LeftButton", "the jobs go on any other button too")
 	for _, job in ipairs(ns.Layout.LOOT_JOBS) do
-		truthy(FileExists("FreeControl/Art/" .. job[3] .. ".tga"), "a picture for " .. job[2])
+		truthy(FileExists("GamepadUnlocked/Art/" .. job[3] .. ".tga"), "a picture for " .. job[2])
 	end
 end)
 
 test("an item that binds when picked up is confirmed by pressing the same roll again", function()
 	Load()
-	ns.Layout.SetRole(0, 1, "cmd:FREECONTROL_ROLLNEED")
-	ns.Layout.SetRole(0, 2, "cmd:FREECONTROL_ROLLGREED")
-	ns.Layout.SetRole(0, 3, "cmd:FREECONTROL_ROLLPASS")
+	ns.Layout.SetRole(0, 1, "cmd:GAMEPADUNLOCKED_ROLLNEED")
+	ns.Layout.SetRole(0, 2, "cmd:GAMEPADUNLOCKED_ROLLGREED")
+	ns.Layout.SetRole(0, 3, "cmd:GAMEPADUNLOCKED_ROLLPASS")
 	ns.RequestRefresh()
 	M.rolls = { { id = 21, name = "Helm", bop = true }, { id = 22, name = "Boots", bop = true }, { id = 23, name = "Gem" } }
 	M.Tap("PADDLEFT")
@@ -7338,12 +7402,12 @@ test("an item that binds when picked up is confirmed by pressing the same roll a
 end)
 test("while the mouse pointer is out the triggers are the mouse wheel, and triggers again when it is put away", function()
 	Load()
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "a trigger is a trigger")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "a trigger is a trigger")
 	M.Tap("PAD4")
 	M.Advance(0.02)
 	eq(M.PointerVisible(), true, "Y brings the pointer out")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlScroll1", "the left trigger is the wheel turned up")
-	eq(Binding("PADRTRIGGER"), "click:FreeControlScroll2", "the right one the wheel turned down")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedScroll1", "the left trigger is the wheel turned up")
+	eq(Binding("PADRTRIGGER"), "click:GamepadUnlockedScroll2", "the right one the wheel turned down")
 
 	-- Over a window that listens to the wheel: its own handler is run, as the wheel would run it.
 	local map = CreateFrame("Frame", "TestMap", UIParent)
@@ -7375,7 +7439,7 @@ test("while the mouse pointer is out the triggers are the mouse wheel, and trigg
 	M.Tap("PAD4")
 	M.Advance(0.02)
 	eq(M.PointerVisible(), false, "the pointer put away")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "the triggers are triggers again")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "the triggers are triggers again")
 	M.Tap("PADRTRIGGER")
 	eq(ns.Bindings:GetActiveSet(), 2, "and pick their layer")
 	M.Tap("PADRTRIGGER")
@@ -7383,15 +7447,479 @@ test("while the mouse pointer is out the triggers are the mouse wheel, and trigg
 	-- In a fight the bindings follow the pointer too: the mouse button changes them itself.
 	M.EnterCombat()
 	M.Tap("PAD4")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlScroll1", "out in a fight: the wheel")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedScroll1", "out in a fight: the wheel")
 	M.Tap("PADLTRIGGER")
 	eq(M.zoomed, 0, "which turns")
 	M.Tap("PAD4")
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "away in a fight: a trigger")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "away in a fight: a trigger")
 	M.LeaveCombat()
 
-	SlashCmdList.FREECONTROL("scroll off")
+	SlashCmdList.GAMEPADUNLOCKED("scroll off")
 	M.Tap("PAD4")
 	M.Advance(0.02)
-	eq(Binding("PADLTRIGGER"), "click:FreeControlTrigger1", "/fc scroll off: the triggers stay triggers with the pointer out")
+	eq(Binding("PADLTRIGGER"), "click:GamepadUnlockedTrigger1", "/gpu scroll off: the triggers stay triggers with the pointer out")
+end)
+
+---------------------------------------------------------------------------
+-- The wheels (Wheel.lua)
+---------------------------------------------------------------------------
+-- A setup with wheel `wheel` on X (no trigger held), and spells the slots can take.
+local function WheelOnX(wheel)
+	Load()
+	M.spellNames[1766], M.spellNames[1776] = "Kick", "Gouge"
+	ns.Layout.SetRole(0, 5, "cmd:GAMEPADUNLOCKED_WHEEL" .. wheel)
+	ns.RequestRefresh()
+	eq(Binding("PAD3"), "click:GamepadUnlockedWheel" .. wheel, "X is the wheel")
+	return _G.GamepadUnlockedWheelRing
+end
+
+local function Tilt(stick, x, y)
+	M.sticks[stick == "left" and 1 or 2] = { x, y }
+	M.Stick(stick == "left" and "Left" or "Right", x, y)
+end
+
+-- Holds X, tilts the right stick, lets go.
+local function Flick(x, y)
+	M.KeyDown("PAD3")
+	Tilt("right", x, y)
+	M.KeyUp("PAD3")
+	Tilt("right", 0, 0)
+end
+
+local function Lines()
+	return table.concat(M.macroLines, " | ")
+end
+
+test("a wheel: hold, tilt towards a slot and let go uses that slot, in a fight too", function()
+	local ring = WheelOnX(3)
+	ns.Wheel:SetRole(3, 3, "spell:1766") -- to the right
+	ns.Wheel:SetRole(3, 7, "spell:1776") -- to the left
+	M.EnterCombat()
+	M.macroLines = {}
+	M.KeyDown("PAD3")
+	truthy(ring:IsShown(), "the press brings the ring up")
+	eq(Lines(), "", "and uses nothing")
+	truthy(ring.__sticks, "the ring takes the sticks while it is up: they move neither you nor the camera")
+	Tilt("right", 0.9, 0.05)
+	eq(ring.slots[3].lit:GetAlpha(), 1, "the slot the stick points at lights up")
+	M.KeyUp("PAD3")
+	eq(Lines(), "/cast Kick", "letting go casts it, by its name")
+	eq(ring:IsShown(), false, "and the ring goes away")
+	Flick(-0.7, -0.1)
+	eq(Lines(), "/cast Kick | /cast Gouge", "the next time, the slot to the left")
+	M.LeaveCombat()
+end)
+
+test("a wheel: let go with the stick at rest, or on an empty slot, and nothing is used", function()
+	local ring = WheelOnX(3)
+	ns.Wheel:SetRole(3, 1, "spell:1766")
+	M.EnterCombat()
+	M.macroLines = {}
+	Flick(0.1, 0.2) -- within the dead zone
+	eq(Lines(), "", "at rest: nothing")
+	eq(ring:IsShown(), false, "the ring is put away")
+	Flick(0, -1) -- slot 5, empty
+	eq(Lines(), "", "an empty slot: nothing")
+	Flick(0, 1)
+	eq(Lines(), "/cast Kick", "and it still works after")
+	M.LeaveCombat()
+end)
+
+test("several wheels, each on a button of its own, with slots of their own; one is up at a time", function()
+	Load()
+	M.spellNames[1766] = "Kick"
+	ns.Layout.SetRole(0, 5, "cmd:GAMEPADUNLOCKED_WHEEL1")
+	ns.Layout.SetRole(0, 6, "cmd:GAMEPADUNLOCKED_WHEEL2")
+	ns.RequestRefresh()
+	eq(Binding("PAD4"), "click:GamepadUnlockedWheel2", "Y is the second wheel")
+	ns.Wheel:SetRole(2, 1, "spell:1766")
+	M.units = { party1 = true, party2 = true }
+	M.EnterCombat()
+	M.targeted, M.macroLines = {}, {}
+	M.KeyDown("PAD3")
+	eq(ns.Wheel:GetOpen(), 1, "X brings up the first wheel")
+	M.KeyDown("PAD4")
+	eq(ns.Wheel:GetOpen(), 2, "Y brings up the second, which puts the first away")
+	Tilt("right", 0, 1)
+	M.KeyUp("PAD3")
+	eq(table.concat(M.targeted, ","), "", "letting go of X, its wheel no longer up, does nothing")
+	M.KeyUp("PAD4")
+	eq(Lines(), "/cast Kick", "letting go of Y uses the second wheel's slot")
+	Tilt("right", 0, 0)
+	M.KeyDown("PAD3")
+	Tilt("right", 0.7, 0.7) -- up-right: party member 1, on the first wheel as it comes
+	M.KeyUp("PAD3")
+	eq(table.concat(M.targeted, ","), "party1", "the first wheel still has its own slots")
+	M.LeaveCombat()
+end)
+
+test("the first two wheels come filled: the party, and loot rolls with grouping up", function()
+	Load()
+	eq(ns.Wheel:GetName(1), "Party", "wheel 1")
+	eq(ns.Wheel:GetRole(1, 1), "cmd:TARGETSELF", "up: yourself")
+	eq(ns.Wheel:GetRole(1, 2), "cmd:TARGETPARTYMEMBER1", "then the party, clockwise")
+	eq(ns.Wheel:GetName(2), "Loot and group", "wheel 2")
+	eq(ns.Wheel:GetRole(2, 1), "cmd:GAMEPADUNLOCKED_ROLLNEED", "up: Need")
+	eq(ns.Wheel:GetRole(2, 3), "cmd:GAMEPADUNLOCKED_ROLLGREED", "right: Greed")
+	eq(ns.Wheel:GetRole(2, 5), "cmd:GAMEPADUNLOCKED_ROLLPASS", "down: Pass")
+	eq(ns.Wheel:GetName(3), "Wheel 3", "the rest are empty")
+	ns.Wheel:SetRole(1, 1, "none")
+	ns.Wheel:SetName(1, "  Friends ")
+	ns.RequestRefresh()
+	eq(ns.Wheel:GetRole(1, 1), "none", "once changed, they stay changed")
+	eq((ns.Layout.GetCommandInfo("GAMEPADUNLOCKED_WHEEL1")), "Wheel 1: Friends", "its name is in its job's label")
+end)
+
+test("a wheel's slots take Gamepad Unlocked's own jobs and the game's targeting, and run them in a fight", function()
+	WheelOnX(4)
+	M.units = { party1 = true, party2 = true }
+	ns.Wheel:SetRole(4, 1, "cmd:GAMEPADUNLOCKED_PARTYNEXT")
+	ns.Wheel:SetRole(4, 5, "cmd:TARGETNEARESTENEMY")
+	ns.Wheel:SetRole(4, 3, "cmd:GAMEPADUNLOCKED_NEXTPAGE")
+	M.EnterCombat()
+	M.targeted = {}
+	Flick(0, 1)
+	eq(table.concat(M.targeted, ","), "party1", "up: the next party member")
+	Flick(0, 1)
+	eq(table.concat(M.targeted, ","), "party1,party2", "and the one after")
+	M.macroLines = {}
+	Flick(0, -1)
+	eq(Lines(), "/targetenemy", "down: the game's Target nearest enemy, as its macro line")
+	local page = ns.Bindings.header:GetAttribute("fc-page")
+	Flick(1, 0)
+	eq(ns.Bindings.header:GetAttribute("fc-page"), page % 3 + 1, "right: the page turns")
+	M.LeaveCombat()
+end)
+
+test("a wheel's slot uses an item by its number and runs a macro of the player's by its name", function()
+	WheelOnX(3)
+	M.macros["Burst"] = "icon"
+	ns.Wheel:SetRole(3, 1, "item:6948")
+	ns.Wheel:SetRole(3, 5, "macro:Burst")
+	M.EnterCombat()
+	M.macroLines, M.macrosRun = {}, {}
+	Flick(0, 1)
+	eq(Lines(), "/use item:6948", "the item")
+	Flick(0, -1)
+	eq(table.concat(M.macrosRun, ","), "Burst", "the macro")
+	M.LeaveCombat()
+end)
+
+test("a wheel offers only what a wheel can do: no Interact, no Jump, no pointer, no wheel", function()
+	Load()
+	local offered = {}
+	for _, choice in ipairs(ns.Wheel:Choices(3, 1)) do offered[choice[1]] = choice[2] end
+	truthy(offered.none, "empty")
+	truthy(offered["cmd:GAMEPADUNLOCKED_PARTYNEXT"], "the party")
+	truthy(offered["cmd:GAMEPADUNLOCKED_INVITE"], "grouping up")
+	truthy(offered["cmd:GAMEPADUNLOCKED_ROLLNEED"], "loot rolls")
+	truthy(offered["cmd:TARGETNEARESTENEMY"], "targeting")
+	truthy(offered["cmd:STARTATTACK"], "attacking")
+	truthy(offered["cmd:TARGETPARTYMEMBER2"], "party member 2, as the party frames show")
+	for _, command in ipairs({ "INTERACTTARGET", "JUMP", "TOGGLEAUTORUN", "GAMEPADUNLOCKED_TOGGLECURSOR", "GAMEPADUNLOCKED_WHEEL1", "GAMEPADUNLOCKED_WHEEL3", "TOGGLEPINGLISTENER" }) do
+		eq(offered["cmd:" .. command], nil, "not offered: " .. command)
+	end
+end)
+
+test("the wheels can be used at the next press instead, and picked with the left stick", function()
+	local ring = WheelOnX(3)
+	ns.Wheel:SetRole(3, 1, "spell:1766")
+	SlashCmdList.GAMEPADUNLOCKED("wheel fire press")
+	SlashCmdList.GAMEPADUNLOCKED("wheel stick left")
+	eq(ns.db.wheelFire, "press", "/gpu wheel fire press")
+	eq(ns.db.wheelStick, "left", "/gpu wheel stick left")
+	M.EnterCombat()
+	M.macroLines = {}
+	M.Tap("PAD3")
+	truthy(ring:IsShown(), "a press brings the ring up, and it stays")
+	Tilt("right", 0, 1)
+	M.Tap("PAD3")
+	eq(Lines(), "", "the right stick picks nothing now")
+	M.Tap("PAD3")
+	Tilt("right", 0, 0)
+	Tilt("left", 0, 1)
+	M.KeyDown("PAD3")
+	eq(Lines(), "/cast Kick", "the second press uses the slot the left stick points at")
+	M.KeyUp("PAD3")
+	eq(Lines(), "/cast Kick", "once")
+	eq(ring:IsShown(), false, "and the ring goes away")
+	M.LeaveCombat()
+end)
+
+test("setting a wheel up: a spell or macro dropped on a slot is kept, and a click gives a job", function()
+	local menus = UseMenus()
+	local ring = WheelOnX(3)
+	SlashCmdList.GAMEPADUNLOCKED("wheel 3")
+	truthy(ring:IsShown() and ns.Wheel:GetEditing() == 3, "/gpu wheel 3 shows the third wheel to set up")
+	M.SetCursor({ kind = "spell", spell = 1766 })
+	ring.slots[2]:GetScript("OnReceiveDrag")(ring.slots[2])
+	eq(ns.Wheel:GetRole(3, 2), "spell:1766", "the spell is slot 2's")
+	eq(_G.GamepadUnlockedWheel3:GetAttribute("fc-value-2"), "/cast Kick", "which the button is handed")
+	M.macros["Burst"] = "icon"
+	PickupMacro("Burst")
+	ring.slots[6]:GetScript("OnReceiveDrag")(ring.slots[6])
+	eq(ns.Wheel:GetRole(3, 6), "macro:Burst", "a macro, by its name")
+	ring.slots[2]:GetScript("OnDragStart")(ring.slots[2])
+	eq(ns.Wheel:GetRole(3, 2), "none", "dragged off: the slot is empty")
+	eq(select(4, GetCursorInfo()), 1766, "and the spell is on the cursor")
+	ClearCursor()
+	ring.slots[4]:GetScript("OnClick")(ring.slots[4])
+	Pick(menus.last, "Invite target")
+	eq(ns.Wheel:GetRole(3, 4), "cmd:GAMEPADUNLOCKED_INVITE", "a click on a slot gives it a job")
+	eq(_G.GamepadUnlockedWheel3:GetAttribute("fc-value-4"), "/click GamepadUnlockedGroupInvite LeftButton true", "which the button is handed")
+	SlashCmdList.GAMEPADUNLOCKED("wheel 3")
+	eq(ring:IsShown(), false, "/gpu wheel 3 again puts it away")
+end)
+
+test("every wheel is a job for any button: on the bar, on a paddle, and in the Key Bindings screen", function()
+	Load()
+	local command = ns.Bindings.WHEEL_COMMANDS.GAMEPADUNLOCKED_WHEEL2
+	eq(command, "CLICK GamepadUnlockedWheel2:LeftButton", "a click of its own button")
+	eq(GetBindingName(command), "Gamepad Unlocked: wheel 2 (hold, pick with a stick)", "named for the Key Bindings screen")
+	ns.Options.Bind("PADPADDLE1", command)
+	eq(M.userBindings.PADPADDLE1, command, "a paddle can be a wheel")
+	eq(select(2, ns.Layout.GetCommandInfo("GAMEPADUNLOCKED_WHEEL2")), "Role-Wheel", "with a picture of its own")
+	truthy(ns.Wheel:Describe():find("Loot and group"), "/gpu status lists the wheels")
+end)
+
+test("the wheels ask the game which of its sticks is the right one", function()
+	M.stickNames = { "Movement", "Camera", "Left", "Right" }
+	Load()
+	eq(ns.Bindings.header:GetAttribute("fc-wheel-stick"), 2, "the camera stick, second in the list")
+	M.stickNames = { "Left", "Right", "Movement", "Camera" }
+end)
+
+---------------------------------------------------------------------------
+-- The settings window (Console.lua, ConsolePages.lua)
+---------------------------------------------------------------------------
+local function Console()
+	return ns.Console
+end
+
+-- The row with the focus in the tab that is open, and its label
+local function Focused()
+	local row = Console():Page():FocusedRow()
+	if not row then return nil end
+	local label = row.label
+	if type(label) == "function" then label = label() end
+	return label, row
+end
+
+-- Moves the focus down the list until the row called `label`
+local function FocusOn(label)
+	local page = Console():Page()
+	page.zone = "list"
+	page:SetFocus(page:FocusIndex() or 1)
+	for _ = 1, 40 do
+		if Focused() == label then return end
+		M.Tap("PADDUP")
+	end
+	for _ = 1, 40 do
+		if Focused() == label then return end
+		M.Tap("PADDDOWN")
+	end
+	error("no row called " .. label, 2)
+end
+
+-- From anywhere in the window, to section `index` of tab `key`, the focus in its list
+local function GoTo(key, index)
+	Console():SetTab(key, index)
+end
+
+test("settings window: /gpu opens it, the controller works it, and the bar has its buttons back after", function()
+	Load()
+	local barA = Binding("PAD1")
+	SlashCmdList.GAMEPADUNLOCKED("")
+	truthy(Console():IsOpen(), "/gpu opens the window")
+	eq(Binding("PAD1"), "click:GamepadUnlockedConsolePadPAD1", "A is the window's while it is open")
+	eq(Binding("PADDDOWN"), "click:GamepadUnlockedConsolePadPADDDOWN", "and the D-pad")
+	eq(Binding("ESCAPE"), "click:GamepadUnlockedConsolePadESCAPE", "Escape closes it")
+	GoTo("bar", 1)
+	FocusOn("Cooldown numbers")
+	local before = ns.db.cooldownNumbers
+	M.Tap("PAD1")
+	eq(ns.db.cooldownNumbers, not before, "A turns a setting on or off")
+	FocusOn("Size")
+	local scale = ns.db.scale
+	M.Tap("PADDRIGHT")
+	eq(ns.db.scale, scale + 0.05, "Right makes a slider bigger")
+	M.Tap("PADDLEFT")
+	eq(ns.db.scale, scale, "Left smaller")
+	M.Tap("PAD2")
+	eq(Console():Page().zone, "rail", "B goes back to the sections")
+	truthy(Console():IsOpen(), "the window is still open")
+	M.Tap("PAD2")
+	eq(Console():IsOpen(), false, "B again closes it")
+	eq(Binding("PAD1"), barA, "the bar has A back")
+end)
+
+test("settings window: LB and RB go through the tabs, and the window comes back where it was left", function()
+	Load()
+	SlashCmdList.GAMEPADUNLOCKED("")
+	local first = Console().tab
+	M.Tap("PADRSHOULDER")
+	truthy(Console().tab ~= first, "RB: the next tab")
+	local second = Console().tab
+	M.Tap("PADLSHOULDER")
+	eq(Console().tab, first, "LB: back")
+	M.Tap("PADRSHOULDER")
+	SlashCmdList.GAMEPADUNLOCKED("")
+	SlashCmdList.GAMEPADUNLOCKED("")
+	eq(Console().tab, second, "opened again on the tab last used")
+	SlashCmdList.GAMEPADUNLOCKED("")
+end)
+
+test("settings window: a fight closes it and gives the controller back; it cannot be opened in one", function()
+	Load()
+	local barA = Binding("PAD1")
+	SlashCmdList.GAMEPADUNLOCKED("")
+	M.EnterCombat()
+	eq(Console():IsOpen(), false, "closed as the fight starts")
+	eq(Binding("PAD1"), barA, "the bar has its buttons")
+	SlashCmdList.GAMEPADUNLOCKED("")
+	eq(Console():IsOpen(), false, "not opened in a fight")
+	truthy(Printed("can't be opened in combat"), "and says why")
+	M.LeaveCombat()
+end)
+
+test("settings window: a button's job is chosen from a list, as a key binding", function()
+	Load()
+	SlashCmdList.GAMEPADUNLOCKED("")
+	GoTo("buttons", 1)
+	FocusOn("RB")
+	M.Tap("PAD1")
+	truthy(Console():Page().picker:IsOpen(), "A opens the list of jobs")
+	local picker = Console():Page().picker
+	for _ = 1, 80 do
+		local entry = picker.entries[picker.index]
+		if entry.name == "Invite target" then break end
+		M.Tap("PADDDOWN")
+	end
+	M.Tap("PAD1")
+	eq(GetBindingAction("PADRSHOULDER"), "CLICK GamepadUnlockedGroupInvite:LeftButton", "RB invites the target now")
+	eq(picker:IsOpen(), false, "the list closes")
+	local _, row = Focused()
+	eq(row.text(), "Invite target", "and the row shows the job")
+	SlashCmdList.GAMEPADUNLOCKED("")
+end)
+
+test("settings window: a wheel's slot takes a spell from the spellbook, and X empties it", function()
+	Load()
+	M.book = { { spell = 1766, name = "Kick" }, { spell = 1776, name = "Gouge" } }
+	SlashCmdList.GAMEPADUNLOCKED("")
+	GoTo("wheels", 4) -- every wheel, then wheel 1, 2, 3
+	eq(Console():Page():Section().key, "wheel3", "the third wheel's section")
+	FocusOn("Right")
+	M.Tap("PAD1")
+	local picker = Console():Page().picker
+	truthy(picker:IsOpen(), "A opens what the slot can hold")
+	M.Tap("PADRSHOULDER")
+	eq(picker.def.lists[picker.list].label, "Spells", "RB: the spellbook")
+	M.Tap("PADDDOWN")
+	M.Tap("PAD1")
+	eq(ns.Wheel:GetRole(3, 3), "spell:1776", "the spell is the slot's")
+	eq(_G.GamepadUnlockedWheel3:GetAttribute("fc-value-3"), "/cast Gouge", "and the wheel's button casts it")
+	M.Tap("PAD3")
+	eq(ns.Wheel:GetRole(3, 3), "none", "X empties the slot")
+	SlashCmdList.GAMEPADUNLOCKED("")
+end)
+
+test("settings window: a wheel is renamed in a box over the window", function()
+	Load()
+	ns.Chat.db.settings.modules.keyboard = false -- the field alone, typed in with a keyboard
+	SlashCmdList.GAMEPADUNLOCKED("")
+	GoTo("wheels", 2)
+	FocusOn("Name")
+	M.Tap("PAD1")
+	local ask = Console().ask
+	truthy(ask and ask:IsShown(), "A asks for the name")
+	ask.edit:SetText("Healing")
+	M.Tap("PAD1")
+	eq(ns.Wheel:GetName(1), "Healing", "A keeps it")
+	eq(ask:IsShown(), false, "and the box goes away")
+	M.Advance(0.01)
+	eq(Binding("PAD1"), "click:GamepadUnlockedConsolePadPAD1", "the window has the controller again, A once it was let go")
+	SlashCmdList.GAMEPADUNLOCKED("")
+end)
+
+test("settings window: a button pressed together with a held one is found and given a job", function()
+	Load()
+	SlashCmdList.GAMEPADUNLOCKED("hold ctrl PADLSHOULDER")
+	SlashCmdList.GAMEPADUNLOCKED("")
+	GoTo("buttons", 3)
+	FocusOn("Find a combination...")
+	M.Tap("PAD1")
+	truthy(Console():IsCapturing(), "waits for the press")
+	M.KeyDown("PADLSHOULDER")
+	M.Tap("PADDUP")
+	M.KeyUp("PADLSHOULDER")
+	eq(Console():IsCapturing(), false, "heard")
+	local found
+	for _, row in ipairs(Console():Page().rows) do
+		if row.id == "key-CTRL-PADDUP" then found = row end
+	end
+	truthy(found, "LB + D-pad Up is listed, to give it a job")
+	SlashCmdList.GAMEPADUNLOCKED("")
+end)
+
+test("settings window: a button with the job \"Gamepad Unlocked settings\" opens it", function()
+	Load()
+	ns.Options.Bind("PADBACK", ns.Bindings.CHAT_COMMANDS.GAMEPADUNLOCKED_SETTINGS)
+	M.Tap("PADBACK")
+	truthy(Console():IsOpen(), "Back opens the window")
+	M.Tap("PAD2")
+	M.Tap("PAD2")
+	eq(Console():IsOpen(), false, "closed with B")
+end)
+
+---------------------------------------------------------------------------
+-- Coming from FreeControl
+---------------------------------------------------------------------------
+test("a FreeControl player keeps their settings, with its command names changed to ours, and FreeControl is turned off", function()
+	M.addons.FreeControl = true
+	FreeControlCharacterDB = { scale = 1.3, roles = { "action", "action", "action", "action", "cmd:INTERACTTARGET", "cmd:FREECONTROL_TOGGLECURSOR", "cmd:FREECONTROL_WHEEL2", "cmd:JUMP" } }
+	FreeControlChatDB = { settings = { scale = 1.5 } }
+	FreeControlKeysDB = { jobs = { PADPADDLE1 = "FREECONTROL_PARTYNEXT" }, extraKeys = {}, plainKeys = {}, standIns = {} }
+	Load()
+	eq(ns.db.scale, 1.3, "the bar's size came along")
+	eq(ns.db.roles[6], "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "a job of FreeControl's own is ours")
+	eq(ns.db.roles[7], "cmd:GAMEPADUNLOCKED_WHEEL2", "a wheel too")
+	eq(GamepadUnlockedChatDB.settings.scale, 1.5, "the chat keyboard's settings")
+	eq(GamepadUnlockedKeysDB.jobs.PADPADDLE1, "GAMEPADUNLOCKED_PARTYNEXT", "and the account's buttons")
+	eq(FreeControlCharacterDB.scale, 1.3, "FreeControl's own are left as they were")
+	eq(#M.disabled, 1, "FreeControl is turned off")
+	eq(M.disabled[1][1], "FreeControl", "FreeControl itself")
+	eq(M.disabled[1][2], UnitName("player"), "for this character only, so the others can still be moved")
+	truthy(Printed("Your FreeControl settings are now Gamepad Unlocked's"), "said")
+	truthy(Printed("Type /reload now"), "with what to do")
+end)
+
+test("settings of Gamepad Unlocked's own are never replaced by FreeControl's", function()
+	M.addons.FreeControl = true
+	FreeControlCharacterDB = { scale = 1.3 }
+	Load(nil, { scale = 0.8 })
+	eq(ns.db.scale, 0.8, "ours stay")
+	eq(Printed("Your FreeControl settings"), false, "nothing is said to be taken")
+	eq(#M.disabled, 1, "FreeControl is still turned off: the two would fight over the controller")
+end)
+
+test("without FreeControl, nothing is taken and nothing is turned off", function()
+	Load()
+	eq(#M.disabled, 0, "nothing turned off")
+	eq(Printed("FreeControl"), false, "and FreeControl is not mentioned")
+end)
+
+test("key bindings to FreeControl's commands are moved to ours, once", function()
+	SetBinding("PADPADDLE2", "CLICK FreeControlWheel1:LeftButton")
+	SetBinding("CTRL-F5", "FREECONTROL_TOGGLECURSOR")
+	SetBinding("PADPADDLE3", "JUMP")
+	Load()
+	eq(GetBindingAction("PADPADDLE2"), "CLICK GamepadUnlockedWheel1:LeftButton", "a wheel's button")
+	eq(GetBindingAction("CTRL-F5"), "GAMEPADUNLOCKED_TOGGLECURSOR", "a command, with a modifier, on the keyboard")
+	eq(GetBindingAction("PADPADDLE3"), "JUMP", "the game's own are left alone")
+	truthy(#M.savedBindings > 0, "and saved")
+	truthy(Printed("Moved 2 key bindings from FreeControl"), "said")
+	SetBinding("PADPADDLE4", "CLICK FreeControlWheel2:LeftButton")
+	OtherCharacter(GamepadUnlockedCharacterDB)
+	eq(GetBindingAction("PADPADDLE4"), "CLICK FreeControlWheel2:LeftButton", "not looked for again on this character")
 end)

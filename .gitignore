@@ -17,3 +17,6 @@ tools/.icon-cache/
 
 # The title typeface of the pictures, fetched by tools/make_listing.py; someone else's font, never committed
 tools/.font-cache/
+
+# The downloads the API reference is built from (tools/make_api_docs.py)
+tools/.api_cache/

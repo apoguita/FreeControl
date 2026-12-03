@@ -1,0 +1,43 @@
+<Bindings>
+	<!-- The two page buttons in the middle of the bar, so that any button or key can turn the page
+	     (Options > Key Bindings > Gamepad Unlocked). They are click bindings on secure buttons, which is
+	     what lets them work in a fight; their names are set in Bindings.lua. Everything else the
+	     addon needs it binds itself. -->
+	<Binding name="CLICK GamepadUnlockedPageNext:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedPagePrev:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedLayerRelease:LeftButton" category="Gamepad Unlocked"/>
+	<!-- Stepping through the party: next, previous, first and last (Layout.PARTY_JOBS). -->
+	<Binding name="CLICK GamepadUnlockedPartyNext:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedPartyPrev:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedPartyFirst:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedPartyLast:LeftButton" category="Gamepad Unlocked"/>
+	<!-- The wheels: hold, pick a slot with a stick, let go (Layout.WHEEL_JOBS; Wheel.lua). -->
+	<Binding name="CLICK GamepadUnlockedWheel1:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedWheel2:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedWheel3:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedWheel4:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedWheel5:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedWheel6:LeftButton" category="Gamepad Unlocked"/>
+	<!-- Target party member 1 to 4, counted as the party frames show them (Bindings.PARTY_PLACES). -->
+	<Binding name="CLICK GamepadUnlockedPartyPlace1:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedPartyPlace2:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedPartyPlace3:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedPartyPlace4:LeftButton" category="Gamepad Unlocked"/>
+	<!-- The chat keyboard and the quick phrases window (Layout.CHAT_JOBS; the Chat folder). Neither
+	     works in a fight, so their buttons are ordinary ones. -->
+	<Binding name="CLICK GamepadUnlockedChatToggle:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedPhrasesToggle:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedSettingsToggle:LeftButton" category="Gamepad Unlocked"/>
+	<!-- Grouping up with the target: invite, ask to join, whichever of the two applies, leave the
+	     party, and the game's own menu for the target (Layout.GROUP_JOBS). Secure buttons. -->
+	<Binding name="CLICK GamepadUnlockedGroupInvite:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedGroupRequest:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedGroupInviteOrRequest:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedGroupLeave:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedGroupMenu:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedGroupAccept:LeftButton" category="Gamepad Unlocked"/>
+	<!-- An item the group is rolling for: Need, Greed and Pass (Layout.LOOT_JOBS). -->
+	<Binding name="CLICK GamepadUnlockedLootNeed:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedLootGreed:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedLootPass:LeftButton" category="Gamepad Unlocked"/>
+</Bindings>

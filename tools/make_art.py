@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws FreeControl's textures into FreeControl/Art as 32-bit TGA files.
+"""Draws Gamepad Unlocked's textures into GamepadUnlocked/Art as 32-bit TGA files.
 
     python3 tools/make_art.py
 
@@ -20,7 +20,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 SS = 6  # every shape is drawn this many times larger, then scaled down
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "FreeControl", "Art")
+OUT = os.path.join(ROOT, "GamepadUnlocked", "Art")
 DRAWN = os.path.join(ROOT, "tools", "art")  # pictures drawn by hand, as SVG
 
 FONT_CANDIDATES = [
@@ -584,11 +584,17 @@ def draw_generic(d):
 # Stepping through the party, which the game lists from the top down: next is down, previous is
 # up, and the first and the last are the top and the bottom, marked by a bar.
 def draw_party_next(d):
-    line(d, [(17, 25), (32, 41), (47, 25)], 6.6, W)
+    # A party member and an arrow down: the next one down the party frames.
+    person(d, 24, 37, W)
+    line(d, [(46, 14), (46, 46)], 5, W)
+    line(d, [(38, 38), (46, 47), (54, 38)], 5, W)
 
 
 def draw_party_prev(d):
-    line(d, [(17, 39), (32, 23), (47, 39)], 6.6, W)
+    # A party member and an arrow up: the one above in the party frames.
+    person(d, 24, 37, W)
+    line(d, [(46, 18), (46, 50)], 5, W)
+    line(d, [(38, 26), (46, 17), (54, 26)], 5, W)
 
 
 def draw_party_first(d):
@@ -718,6 +724,18 @@ def draw_menu(d):
         line(d, [(27, y), (50, y)], 4.8, W)
 
 
+def draw_wheel(d):
+    # The action wheel: eight slots round a ring, the one at the top picked, and the stick's
+    # pointer from the middle towards it.
+    for i in range(8):
+        a = math.radians(i * 45)
+        x, y = 32 + 20 * math.sin(a), 32 - 20 * math.cos(a)
+        r = 6.2 if i == 0 else 4.2
+        d.ellipse(s(x - r, y - r, x + r, y + r), fill=W if i == 0 else faint(190))
+    d.ellipse(s(27.5, 27.5, 36.5, 36.5), fill=W)
+    poly(d, [(32, 17.5), (36, 26), (28, 26)], W)
+
+
 # name -> (the disc's colour, what is drawn on it, and for some the size it is set at). The first
 # four are the buttons the bar starts with, in the colours the emblem gives X, Y, B and A. The
 # mouse button does not show a pointer: it wears the mascot, which is the addon's calling card.
@@ -756,6 +774,7 @@ ROLES = {
     "Need": ((214, 78, 66), draw_need),
     "Greed": ((226, 176, 56), draw_greed),
     "Pass": ((128, 136, 150), draw_pass),
+    "Wheel": ((214, 120, 72), draw_wheel),
     # The rest of the jobs in the menus have no symbol of their own: the plain one, in a colour
     # of their own.
     "Release": ((96, 200, 204), draw_generic),

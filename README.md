@@ -1,8 +1,10 @@
 <p align="center">
-  <img src="docs/banner.png" alt="FreeControl: four sets of eight buttons, with the right-trigger set selected" width="100%">
+  <img src="docs/banner.png" alt="Gamepad Unlocked: four sets of eight buttons, with the right-trigger set selected" width="100%">
 </p>
 
-<h1 align="center">FreeControl</h1>
+<h1 align="center">Gamepad Unlocked</h1>
+
+<p align="center"><i>A fork of <a href="https://github.com/skytruax/FreeControl">FreeControl</a> by Sky Truax that has grown its own way.</i></p>
 
 <p align="center">
   <b>The controller cross hotbar for World of Warcraft: Forever, in the normal interface.</b><br>
@@ -10,9 +12,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/skytruax/FreeControl/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/skytruax/FreeControl?label=release&color=d9a441"></a>
-  <a href="https://www.curseforge.com/projects/1800965"><img alt="CurseForge downloads" src="https://img.shields.io/curseforge/dt/1800965?label=CurseForge&color=f16436"></a>
-  <a href="https://github.com/skytruax/FreeControl/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/skytruax/FreeControl/actions/workflows/tests.yml/badge.svg"></a>
+  <a href="https://github.com/apoguita/GamepadUnlocked/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/apoguita/GamepadUnlocked?label=release&color=d9a441"></a>
+  <a href="https://github.com/apoguita/GamepadUnlocked/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/apoguita/GamepadUnlocked/actions/workflows/tests.yml/badge.svg"></a>
   <img alt="World of Warcraft: Forever 1.60.1" src="https://img.shields.io/badge/WoW%20Forever-1.60.1-3b82c4">
   <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-3fa55b"></a>
 </p>
@@ -31,7 +32,7 @@ Forever's built-in Gamepad UI has a great idea at its heart: hold a trigger, and
 buttons become a new set of abilities. It is the layout console MMO players know from Final Fantasy
 XIV. Switching that mode on also takes over your targeting, your menus and your interface layout.
 
-**FreeControl is that hotbar on its own.** The game stays in its normal mode, and you pick up the
+**Gamepad Unlocked is that hotbar on its own.** The game stays in its normal mode, and you pick up the
 controller and play.
 
 <p align="center">
@@ -60,7 +61,7 @@ controller and play.
       front of you, opens the chest, and attacks your target when nothing else is in reach.
     </td>
     <td width="50%" valign="top">
-      <img src="curseforge/gallery/05-normal-mode.png" alt="A sketch of the normal interface with the FreeControl bar as the one thing added">
+      <img src="curseforge/gallery/05-normal-mode.png" alt="A sketch of the normal interface with the Gamepad Unlocked bar as the one thing added">
       <b>Everything else stays yours.</b> Bumpers and stick clicks are free for whatever targeting
       you like, the menus are the ones you know, and your action bars are not rearranged.
     </td>
@@ -87,7 +88,7 @@ controller and play.
     <td width="50%" valign="top">
       <img src="curseforge/gallery/08-controls.png" alt="The empty bar with each set labelled">
       <b>Yours to rearrange.</b> All eight buttons on each layer can be action slots, commands or
-      your own key bindings. Open <code>/fc</code> and select a layer or a form's Main layout under
+      your own key bindings. Open <code>/gpu</code> and select a layer or a form's Main layout under
       <i>Button assignments</i>.
     </td>
   </tr>
@@ -99,19 +100,21 @@ title lettering is LifeCraft, a typeface by Eliot Truelove.</sub>
 
 ## Install
 
-**With the CurseForge app:** search for FreeControl, or start from its
-[CurseForge page](https://www.curseforge.com/projects/1800965). It installs and updates there like
-any other addon.
-
 **By hand**
 
-1. Download the zip from the [latest release](https://github.com/skytruax/FreeControl/releases/latest).
+1. Download the zip from the [latest release](https://github.com/apoguita/GamepadUnlocked/releases/latest).
 2. Unzip it into `World of Warcraft\_forever_\Interface\AddOns\`, so that you end up with
-   `...\AddOns\FreeControl\FreeControl.toc`.
-3. Enable FreeControl on the character screen.
+   `...\AddOns\GamepadUnlocked\GamepadUnlocked.toc`.
+3. Enable Gamepad Unlocked on the character screen.
 
-Leave **Options > Gamepad > Enable Gamepad UI** off. FreeControl stands down while that mode is on,
+Leave **Options > Gamepad > Enable Gamepad UI** off. Gamepad Unlocked stands down while that mode is on,
 because Blizzard's bar would be bound to the same buttons.
+
+**Coming from FreeControl?** Install Gamepad Unlocked next to it and log in once with both turned on.
+Gamepad Unlocked copies your FreeControl settings (bar, button jobs, wheels, phrases), moves your key
+bindings over, and turns FreeControl off for that character; type `/reload` and you are done. Do the
+same on each character that had its own FreeControl settings. The game only lets an addon read its
+own saved settings, which is why FreeControl has to be on for that one login.
 
 ## How it plays
 
@@ -127,7 +130,7 @@ because Blizzard's bar would be bound to the same buttons.
 - **Pages:** the bar has three pages, the Gamepad UI's three, each with its own buttons. The small
   plate under the LT + RT set shows which one is up, and the arrow at each end of it turns the
   page, in a fight too. To turn it from the controller, give two buttons the job: on the *Other
-  buttons* page of the settings, or in **Options > Key Bindings** under FreeControl. The bumpers
+  buttons* page of the settings, or in **Options > Key Bindings** under Gamepad Unlocked. The bumpers
   are the obvious pair. The middle of the bar is left empty for whatever you keep there.
   Both parts are optional. Untick *Page selector on the bar* on the settings page and the plate
   is gone while your buttons still turn the page; untick *Pages* and the bar stays on one page,
@@ -140,25 +143,25 @@ because Blizzard's bar would be bound to the same buttons.
   on, so it loots the corpse next to you, talks to the NPC in front of you or opens the chest, and
   attacks your target when there is nothing to interact with. In a fight with a living enemy
   targeted it only attacks: corpses wait to be looted or skinned until the target is dead.
-- **Mouse mode:** press Y, the button that wears FreeControl's mascot (a little black dog that is
+- **Mouse mode:** press Y, the button that wears Gamepad Unlocked's mascot (a little black dog that is
   half chihuahua, half beetle), and the right stick steers the mouse pointer. Click the left stick for
   the left mouse button (hold it to drag a spell onto the bar) and the right stick for the right
   one. Press Y again and the pointer goes away; the game also puts it away when you jump. The Y
-  button on the bar is lit while it is out. FreeControl binds Y itself, the way it binds
+  button on the bar is lit while it is out. Gamepad Unlocked binds Y itself, the way it binds
   Interact: there is nothing to set up in the Key Bindings screen. Both click buttons and the
   pointer's speed can be changed on the *Mouse mode* page of the settings. To have Y do something
   else, use *Button assignments* to put it on any button of any layer (choose
   *Mouse pointer on / off*).
-- **No mouse mode:** untick *Mouse mode* on the settings page (`/fc mouse off`) and the mouse
+- **No mouse mode:** untick *Mouse mode* on the settings page (`/gpu mouse off`) and the mouse
   button is an ordinary action slot instead: drop a spell, an item or a macro on it, a different
-  one on each page if you like. No button of FreeControl's brings the pointer out then. The game
+  one on each page if you like. No button of Gamepad Unlocked's brings the pointer out then. The game
   still brings its own out when a window needs one, and your two click buttons still click.
 - **Playing with a real mouse as well:** the game brings its stick pointer out by itself, when a
   window opens and to aim a spell at the ground, which gets in the way of a mouse in your other
   hand. Untick *The game may bring the pointer out* on the *Mouse mode* page
-  (`/fc gamepointer off`), and *Mouse mode* with it, and nothing on the controller takes the
+  (`/gpu gamepointer off`), and *Mouse mode* with it, and nothing on the controller takes the
   pointer.
-- **Procs:** a button glows gold while its spell has procced. FreeControl follows the game's own
+- **Procs:** a button glows gold while its spell has procced. Gamepad Unlocked follows the game's own
   proc signal, the one the regular action bars use. Overpower, Victory Rush, Riposte,
   Counterattack and Mongoose Bite also glow for the moment they can be used, and Ambush when it
   can be used outside stealth (those go by their English names).
@@ -186,8 +189,8 @@ because Blizzard's bar would be bound to the same buttons.
   The D-pad with no trigger held makes a good stance switcher for a Druid or a Warrior. A
   Paladin's auras are on the game's stance bar as well, so they work the same way.
 - **Your other buttons:** the bumpers, stick clicks, Start, Back and paddles are ordinary buttons.
-  FreeControl does not use them, and each does whatever it is bound to, like a key on the
-  keyboard. The *Other buttons* page of the settings (`/fc buttons`) lists them with what each
+  Gamepad Unlocked does not use them, and each does whatever it is bound to, like a key on the
+  keyboard. The *Other buttons* page of the settings (`/gpu buttons`) lists them with what each
   one does and offers the common jobs in a menu: turning the page, targeting (a party member,
   the nearest enemy), Ping, the map and more. **Options > Key Bindings** does the rest. The
   stick clicks keep their jobs except while the mouse pointer is out.
@@ -218,9 +221,9 @@ because Blizzard's bar would be bound to the same buttons.
   work in a fight.
 - **Buttons together:** two or three buttons pressed together can have a job of their own, such
   as LB + D-pad Up for a party member or LB + RB + D-pad Right for the next page. On the
-  *Combinations* page (`/fc combos`) click *Press one...*, hold the first button, press the
+  *Combinations* page (`/gpu combos`) click *Press one...*, hold the first button, press the
   second, and pick the job. Out of the box the button to hold is LB; the page lets you choose
-  it, and add a second and a third. A combination can end in any button, FreeControl's D-pad
+  it, and add a second and a third. A combination can end in any button, Gamepad Unlocked's D-pad
   and face buttons included, and the button on its own goes on doing what it did.
 - **Changing the no-trigger buttons:** click one on the bar, or use the settings page. Each can be
   an action slot, a command (Jump, Interact, Cancel, Target nearest enemy or friend, Auto-run,
@@ -251,77 +254,77 @@ because Blizzard's bar would be bound to the same buttons.
 <summary><b>Three game defaults worth knowing when you set up the rest of your buttons</b></summary>
 
 - **The game's own mouse-click buttons are RT and RB** (`GamePadCursorLeftClick` and
-  `GamePadCursorRightClick`). RT is a hotbar trigger, so while it is active FreeControl points
+  `GamePadCursorRightClick`). RT is a hotbar trigger, so while it is active Gamepad Unlocked points
   those two settings at the stick clicks instead, and puts yours back when you log out. To keep
   the game's own choice for one of them, pick *Leave to the game* on the settings page.
 - **LB stands in for Ctrl out of the box** (`GamePadEmulateCtrl`). That is what makes LB +
   D-pad a combination with a job of its own (the *Combinations* page), but a button used that
   way only fires its own binding on a quick tap, which is why LB can seem to do nothing. Give
-  LB a job on the *Other buttons* page, or bind it to one of FreeControl's page arrows, and
-  FreeControl makes it an ordinary button while it is active. The game has no button for Alt,
+  LB a job on the *Other buttons* page, or bind it to one of Gamepad Unlocked's page arrows, and
+  Gamepad Unlocked makes it an ordinary button while it is active. The game has no button for Alt,
   and no screen for choosing any of the three: the *Combinations* page does that.
-- **LT stands in for Shift out of the box.** FreeControl switches that off for the buttons it
+- **LT stands in for Shift out of the box.** Gamepad Unlocked switches that off for the buttons it
   uses while it is active, because a trigger used that way would not register as held.
 
 </details>
 
 ## Settings
 
-`/fc` opens the page (also under **Options > AddOns > FreeControl**).
+`/gpu` opens the page (also under **Options > AddOns > Gamepad Unlocked**).
 
 | Command | |
 | --- | --- |
-| `/fc on`, `/fc off` | Switch FreeControl on or off. Off hands every button back to your own bindings. |
-| `/fc unlock`, `/fc lock` | Show or hide the handle for dragging the bar. |
-| `/fc scale 1.2` | Size of the bar (0.5 to 2). |
-| `/fc reset` | Put the bar back where it started. |
-| `/fc page 2` | Show another of the three pages. The arrows under the LT + RT set do the same. |
-| `/fc pages off` | Keep the bar on one page, the one `/fc page` picks; nothing turns it (`on` to bring the pages back). |
-| `/fc pager off` | Take the page selector off the bar. A button you gave a page arrow still turns the page (`on` to show it again). |
-| `/fc buttons` | Open the Other buttons page: jobs for the bumpers, stick clicks, Start, Back and paddles. |
-| `/fc combos` | Open the Combinations page: jobs for buttons pressed together. |
-| `/fc hold alt PADRSHOULDER` | The button to hold as Ctrl (`ctrl`), Alt (`alt`) or Shift (`shift`) for combinations. `none` for no button. |
-| `/fc slots bars` | Use the regular Left / Bottom Left / Bottom Right / Right action bar slots instead (`gamepad` to go back). |
-| `/fc numbers off` | Hide the countdown numbers on slots that are on cooldown (`on` to show them again). |
-| `/fc glow off` | Stop buttons glowing when a spell procs (`on` to bring it back). |
-| `/fc ranks` | Move every spell on the bar up to its newest rank now. `/fc ranks off` stops FreeControl doing it by itself when you learn one (`on` to bring it back). |
-| `/fc stance all` | What changes with your stance or form: `auto`, `none`, `lt`, `rt`, `both`, `ltrt` (both trigger sets) or `all` (both and the D-pad). |
-| `/fc stance custom main lt` | Your own pick of the layouts that change, on the stance page only: any of `main`, `lt`, `rt` and `both`, with two trigger sets at most. The same ticks are in the *Change with stance* menu on the settings page. |
-| `/fc mouse` | Bring the mouse pointer out or put it away, like the Y button. |
-| `/fc mouse off` | Switch mouse mode off: its button becomes an action slot (`on` to switch it back on). |
-| `/fc gamepointer off` | Stop the game bringing its mouse pointer out by itself, for playing with a real mouse (`on` to allow it again). |
-| `/fc front on` | Have the game pick only enemies in front of you, as Gamepad UI mode does (`off` for the game's own setting). |
-| `/fc click left PADLSHOULDER` | Use another button as the left (`left`) or right (`right`) mouse click while the pointer is out. `game` leaves that click to the game's own setting. |
-| `/fc pointer 150` | How fast the stick moves the mouse pointer, in percent (50 to 300). |
-| `/fc scroll off` | Keep the triggers as triggers while the mouse pointer is out. On (the default), LT is the mouse wheel up and RT the wheel down while it is out, to zoom the map or the camera and go through lists. |
-| `/fc key lt PADLSHOULDER` | Use another button as a trigger (`lt`, `rt`) or for a slot (`1`-`8`). Keyboard keys work too, for Steam Input layouts that send keys. |
-| `/fc chat` | Open the Chat page: the chat keyboard and the quick phrases. |
-| `/fc keyboard` | Open the chat with the keyboard, or close it. `off` switches the keyboard off (`on` to bring it back). |
-| `/fc keyboard unlock` | Show the keyboard with a grip to drag it by (`lock` to keep it there, `reset` to put it back beside the chat, `scale 1.2` for its size, 0.4 to 2). |
-| `/fc keyboard forget` | Empty the words the keyboard learned from you. |
-| `/fc phrases` | Open the quick phrases window, or close it. |
-| `/fc status` | What FreeControl sees: controller, slots, keys, anything that would get in the way, and any error it ran into. Include this in bug reports. |
-| `/fc trace` | Records what the game reports about the next abilities you use, for twenty seconds. Type it again to see the result in a box you can copy from. For reports about cooldowns. |
+| `/gpu on`, `/gpu off` | Switch Gamepad Unlocked on or off. Off hands every button back to your own bindings. |
+| `/gpu unlock`, `/gpu lock` | Show or hide the handle for dragging the bar. |
+| `/gpu scale 1.2` | Size of the bar (0.5 to 2). |
+| `/gpu reset` | Put the bar back where it started. |
+| `/gpu page 2` | Show another of the three pages. The arrows under the LT + RT set do the same. |
+| `/gpu pages off` | Keep the bar on one page, the one `/gpu page` picks; nothing turns it (`on` to bring the pages back). |
+| `/gpu pager off` | Take the page selector off the bar. A button you gave a page arrow still turns the page (`on` to show it again). |
+| `/gpu buttons` | Open the Other buttons page: jobs for the bumpers, stick clicks, Start, Back and paddles. |
+| `/gpu combos` | Open the Combinations page: jobs for buttons pressed together. |
+| `/gpu hold alt PADRSHOULDER` | The button to hold as Ctrl (`ctrl`), Alt (`alt`) or Shift (`shift`) for combinations. `none` for no button. |
+| `/gpu slots bars` | Use the regular Left / Bottom Left / Bottom Right / Right action bar slots instead (`gamepad` to go back). |
+| `/gpu numbers off` | Hide the countdown numbers on slots that are on cooldown (`on` to show them again). |
+| `/gpu glow off` | Stop buttons glowing when a spell procs (`on` to bring it back). |
+| `/gpu ranks` | Move every spell on the bar up to its newest rank now. `/gpu ranks off` stops Gamepad Unlocked doing it by itself when you learn one (`on` to bring it back). |
+| `/gpu stance all` | What changes with your stance or form: `auto`, `none`, `lt`, `rt`, `both`, `ltrt` (both trigger sets) or `all` (both and the D-pad). |
+| `/gpu stance custom main lt` | Your own pick of the layouts that change, on the stance page only: any of `main`, `lt`, `rt` and `both`, with two trigger sets at most. The same ticks are in the *Change with stance* menu on the settings page. |
+| `/gpu mouse` | Bring the mouse pointer out or put it away, like the Y button. |
+| `/gpu mouse off` | Switch mouse mode off: its button becomes an action slot (`on` to switch it back on). |
+| `/gpu gamepointer off` | Stop the game bringing its mouse pointer out by itself, for playing with a real mouse (`on` to allow it again). |
+| `/gpu front on` | Have the game pick only enemies in front of you, as Gamepad UI mode does (`off` for the game's own setting). |
+| `/gpu click left PADLSHOULDER` | Use another button as the left (`left`) or right (`right`) mouse click while the pointer is out. `game` leaves that click to the game's own setting. |
+| `/gpu pointer 150` | How fast the stick moves the mouse pointer, in percent (50 to 300). |
+| `/gpu scroll off` | Keep the triggers as triggers while the mouse pointer is out. On (the default), LT is the mouse wheel up and RT the wheel down while it is out, to zoom the map or the camera and go through lists. |
+| `/gpu key lt PADLSHOULDER` | Use another button as a trigger (`lt`, `rt`) or for a slot (`1`-`8`). Keyboard keys work too, for Steam Input layouts that send keys. |
+| `/gpu chat` | Open the Chat page: the chat keyboard and the quick phrases. |
+| `/gpu keyboard` | Open the chat with the keyboard, or close it. `off` switches the keyboard off (`on` to bring it back). |
+| `/gpu keyboard unlock` | Show the keyboard with a grip to drag it by (`lock` to keep it there, `reset` to put it back beside the chat, `scale 1.2` for its size, 0.4 to 2). |
+| `/gpu keyboard forget` | Empty the words the keyboard learned from you. |
+| `/gpu phrases` | Open the quick phrases window, or close it. |
+| `/gpu status` | What Gamepad Unlocked sees: controller, slots, keys, anything that would get in the way, and any error it ran into. Include this in bug reports. |
+| `/gpu trace` | Records what the game reports about the next abilities you use, for twenty seconds. Type it again to see the result in a box you can copy from. For reports about cooldowns. |
 
 Other settings on the page: how much the held set grows, how far the others fade, button labels
 (Xbox, PlayStation, Nintendo, or matched to your controller), cooldown numbers, whether the bar
 has pages and shows its page selector, what changes with your stance or form (*Change with stance*:
 automatic unless you choose otherwise, and its tooltip says what that comes to on your
 character), *Gamepad UI enemy targeting*, and the switch for mouse mode. Four more pages sit
-under FreeControl: **Mouse mode**, with the two click buttons, the pointer speed and whether the
+under Gamepad Unlocked: **Mouse mode**, with the two click buttons, the pointer speed and whether the
 game may bring the pointer out by itself; **Other buttons**; **Combinations**; and **Chat**, with
 the chat keyboard (on or off, whether it opens with the chat, key layout, the language of its
 words, whether it learns yours and comes back to the last channel) and the quick phrases.
 
 ## What it changes, and puts back
 
-While active, FreeControl sets a few console variables and restores your own values at logout or
+While active, Gamepad Unlocked sets a few console variables and restores your own values at logout or
 when you switch it off:
 
 | Variable | Why |
 | --- | --- |
 | `GamePadEnable = 1` | Lets the game read the controller. This is controller *input*, not Gamepad UI mode. Forever ships with it on, so this usually changes nothing. |
-| `GamePadEmulateShift` / `Ctrl` / `Alt` | Set to `none` where one of them names a button FreeControl uses (by default: LT as Shift), a button you gave a job on the Other buttons page, or one you bound to a page arrow (by default LB is Ctrl). Set to the button you chose, for those you chose on the Combinations page. |
+| `GamePadEmulateShift` / `Ctrl` / `Alt` | Set to `none` where one of them names a button Gamepad Unlocked uses (by default: LT as Shift), a button you gave a job on the Other buttons page, or one you bound to a page arrow (by default LB is Ctrl). Set to the button you chose, for those you chose on the Combinations page. |
 | `GamePadCursorLeftClick`, `GamePadCursorRightClick` | The two buttons that click while the mouse pointer is out: the stick clicks unless you choose others. Set with mouse mode switched off as well, for the pointer the game brings out by itself. |
 | `GamePadCursorCentering = 0` | With it on, the game pins the mouse pointer to the middle of the screen. It is off unless something turned it on. |
 | `GamePadCursorAutoEnable = 0`, `GamePadCursorForTargeting = 0` | Only when you untick *The game may bring the pointer out*: the game then leaves its stick pointer away when a window opens and when a spell is aimed at the ground. |
@@ -330,22 +333,22 @@ when you switch it off:
 | `SoftTargetInteractArc = 1`, `SoftTargetInteractRange = 20`, `SoftTargetIconGameObject = 1` | The reach Gamepad UI mode uses for Interact. |
 | `SoftTargetEnemyArc = 1` | Only when you tick *Gamepad UI enemy targeting*: the enemy the game picks for you has to be in front of you. |
 
-The first and the Interact ones have checkboxes on the settings page. FreeControl binds the D-pad,
+The first and the Interact ones have checkboxes on the settings page. Gamepad Unlocked binds the D-pad,
 face buttons and triggers with *override* bindings, which sit on top of your saved key bindings
 without changing them. A job you pick on the Other buttons page is different: it is one of your
 own key bindings, saved by the game as if you had made it in the Key Bindings screen, and it stays
-when FreeControl is switched off.
+when Gamepad Unlocked is switched off.
 
 ## How it compares
 
 - **Blizzard's Gamepad UI mode** is the game's whole controller interface: hotbar, menus,
-  targeting and layout together. FreeControl is the hotbar, plus the D-pad, A and B in the quest,
+  targeting and layout together. Gamepad Unlocked is the hotbar, plus the D-pad, A and B in the quest,
   NPC talk and flight master windows; every other window is worked with the mouse pointer. It shows the same action slots
   and stands down whenever that mode is on, so you can go back and forth without setting anything
   up twice.
 - **[ConsolePort](https://github.com/seblindfors/ConsolePort)** is a complete controller interface
   addon, with its own bars, cursor, menus and targeting tools. If you want the whole game built
-  around the pad, that is the one to look at. FreeControl is for players who want the stock
+  around the pad, that is the one to look at. Gamepad Unlocked is for players who want the stock
   interface plus a cross hotbar and nothing more. The two have not been tried together, and both
   bind the controller's buttons, so run one at a time.
 
@@ -357,36 +360,36 @@ when FreeControl is switched off.
   a trigger combination cannot be a click button.
 - A combination is found by the game before the button it ends in, which is how the game is
   known to treat Shift + a key on the keyboard. With a controller's held buttons that is
-  unproven here: if a combination does nothing, `/fc status` lists what is held and what is
+  unproven here: if a combination does nothing, `/gpu status` lists what is held and what is
   bound.
 - A button held as Alt is also the game's self-cast key while you cast, unless you changed that
   under **Options > Combat**.
 - Gamepad UI mode's own way of picking party members (hold a bumper and steer) and its habit of
-  making the enemy you face your target when you attack belong to that mode. FreeControl offers
+  making the enemy you face your target when you attack belong to that mode. Gamepad Unlocked offers
   party members as jobs for buttons and combinations, and the same narrowing of the game's pick
   to the enemies in front of you.
 - The game's controller slots have no place for the four face buttons with no trigger held. A
   face button you make an action slot (which is what the mouse button becomes with mouse mode
   off) keeps its action in a slot of its own for each page, on the second page of the game's
-  main action bar (slots 13 to 24). No other button of FreeControl's shows those, but the
+  main action bar (slots 13 to 24). No other button of Gamepad Unlocked's shows those, but the
   game's main bar does if you turn it to its second page.
 - A second changing set and the D-pad keep their stance actions in the slots of the game's own
   action bar for that stance, so what you drop on them in a form also shows on that bar. The
   rest of your regular action bars is never touched.
-- With `/fc slots bars` there is one page, and Automatic changes nothing with your stance: pick
+- With `/gpu slots bars` there is one page, and Automatic changes nothing with your stance: pick
   a set under *Change with stance* yourself. One set and the D-pad can change there, not two sets.
-- Which bar each form of each class brings up is the game's own data. FreeControl follows what
-  the game reports; `/fc status`, typed while in a form, shows it.
+- Which bar each form of each class brings up is the game's own data. Gamepad Unlocked follows what
+  the game reports; `/gpu status`, typed while in a form, shows it.
 - No vehicle or possess bar yet: use the game's own bar for those.
 - Triggers are hold-to-select; there is no tap-to-toggle.
 - Hold-to-cast ("press and hold casting") is a client feature reserved for Blizzard's own bars.
 
-Found something else? [Open an issue](https://github.com/skytruax/FreeControl/issues) and paste
-what `/fc status` prints.
+Found something else? [Open an issue](https://github.com/apoguita/GamepadUnlocked/issues) and paste
+what `/gpu status` prints.
 
 ## Developing
 
-The addon is the [FreeControl/](FreeControl/) folder; everything else in the repository is
+The addon is the [GamepadUnlocked/](GamepadUnlocked/) folder; everything else in the repository is
 tooling. `Layout.lua` holds the fixed facts (sets, geometry, which action slot each button shows),
 `Buttons.lua` the buttons, `Bars.lua` the frames around them, and `Bindings.lua` the secure header
 that rebinds the eight slot keys when a trigger is pressed, which is what lets the sets switch in
@@ -403,17 +406,17 @@ What keeps the bar feeling immediate:
 - Cooldowns follow `ACTIONBAR_UPDATE_COOLDOWN`, `SPELL_UPDATE_COOLDOWN` and `BAG_UPDATE_COOLDOWN`.
   Nothing is polled.
 
-Mouse mode ([Mouse.lua](FreeControl/Mouse.lua)) is the game's own stick pointer with a way to
+Mouse mode ([Mouse.lua](GamepadUnlocked/Mouse.lua)) is the game's own stick pointer with a way to
 click. The game keeps two things apart: whether a stick steers the pointer (`SetGamePadCursorControl`)
 and whether the controller is steering the camera (`SetGamePadFreeLook`), during which the pointer
 is hidden. Version 1.2.0 asked for the first without ending the second, and a player pressing the
 button in the middle of play saw nothing. The pointer is now brought out by ending camera mode
-first, the order ConsolePort uses, and `/fc status` prints what the game says about both, how
+first, the order ConsolePort uses, and `/gpu status` prints what the game says about both, how
 often the button was pressed and what came of it.
 
 The game treats a mouse button as two things: a click on a window comes from the two buttons named
 by `GamePadCursorLeftClick` and `GamePadCursorRightClick`, and a click on the world goes through
-key bindings to the commands the real mouse buttons run. FreeControl sets the first pair and, while
+key bindings to the commands the real mouse buttons run. Gamepad Unlocked sets the first pair and, while
 the pointer is out, binds the same buttons to the second, from the secure header so that it works
 in a fight. That two-part behaviour is how ConsolePort describes the client to its users. None of
 mouse mode can be tried without the game, so treat it as the least proven part of the addon.
@@ -425,20 +428,20 @@ by the setting, so they cannot disagree while a setting changed in a fight waits
 The mouse button's role is taken off the bar at the same time (`ns.SetMouseMode`), which is what
 makes it a slot.
 
-Spell ranks ([Ranks.lua](FreeControl/Ranks.lua)): the game keeps two sets of action bars, one for
+Spell ranks ([Ranks.lua](GamepadUnlocked/Ranks.lua)): the game keeps two sets of action bars, one for
 mouse and keyboard and one for the controller, and going by what players see it moves a spell up
-to a newly learned rank only in the set that is in use. FreeControl shows the controller's set in
+to a newly learned rank only in the set that is in use. Gamepad Unlocked shows the controller's set in
 the normal interface, so it does that itself. The spell book says which spells are lower ranks
 (`C_SpellBook.IsSpellBookItemLowRank`) and which spell of the same name is the newest; a slot is
 refilled the way a hand would do it (`PickupSpellBookItem`, `PlaceAction`, `ClearCursor`), outside
 combat and with an empty cursor. A slot is only moved up if it held the newest rank the last time
 it was looked at, which is kept per character in the saved settings.
 
-The proc glow ([Buttons.lua](FreeControl/Buttons.lua)) asks what Blizzard's own action buttons ask,
+The proc glow ([Buttons.lua](GamepadUnlocked/Buttons.lua)) asks what Blizzard's own action buttons ask,
 `C_SpellActivationOverlay.IsSpellOverlayed`, on the same two events. The short list of abilities
 that only come free for a moment is in `Layout.REACTIVE`.
 
-Pages and stances ([Bindings.lua](FreeControl/Bindings.lua), [Layout.lua](FreeControl/Layout.lua)):
+Pages and stances ([Bindings.lua](GamepadUnlocked/Bindings.lua), [Layout.lua](GamepadUnlocked/Layout.lua)):
 which slot each button shows is decided by the same secure header that rebinds the keys, because
 both can change in a fight. `Buttons:Assign` hands it every button's slot on every page and where
 each stance keeps its slots; a restricted snippet then sets the buttons' `action` attribute, and
@@ -453,20 +456,20 @@ stance bar command (`SHAPESHIFTBUTTON1` to `10`), like any other command button.
 A changing button needs somewhere to keep its action for each stance, and the game has two such
 places: the controller stance bars (eight slots per stance, the ones the Gamepad UI shows) and
 the twelve slots its regular action bar turns to in that stance (73 to 132). The first changing
-set uses the former; a second set and the D-pad use the latter. `/fc status` compares both with
+set uses the former; a second set and the D-pad use the latter. `/gpu status` compares both with
 what the game reports for the stance you are in, and says which stance bar the header is
 following.
 
-The Other buttons page ([Options.lua](FreeControl/Options.lua)) sets the player's own key bindings
+The Other buttons page ([Options.lua](GamepadUnlocked/Options.lua)) sets the player's own key bindings
 with `SetBinding` and `SaveBindings`, as the Key Bindings screen does. A button the game uses as a
 stand-in for Shift, Ctrl or Alt (LB is Ctrl out of the box) is made a plain button by
-[CVars.lua](FreeControl/CVars.lua) once it has a job, and only then.
+[CVars.lua](GamepadUnlocked/CVars.lua) once it has a job, and only then.
 
 Combinations rest on the same stand-ins. A button pressed while one is held is a key with a
-modifier to the game, and has a binding of its own, `CTRL-PADDRIGHT`. FreeControl binds its
+modifier to the game, and has a binding of its own, `CTRL-PADDRIGHT`. Gamepad Unlocked binds its
 D-pad and face buttons with override bindings on the plain key only, and the game looks for a
 binding on the combination first (it is why Shift + 2 turns the action bar page under bar addons
-that override 2), so a combination can end in one of FreeControl's own buttons. The page that
+that override 2), so a combination can end in one of Gamepad Unlocked's own buttons. The page that
 listens for one builds the name from `IsAltKeyDown`, `IsControlKeyDown` and `IsShiftKeyDown`,
 as the game's Key Bindings screen does. Which buttons are held is the three `GamePadEmulate`
 console variables; the game has no screen for them, so the Combinations page sets them, through
@@ -476,18 +479,18 @@ Targeting: Gamepad UI mode sets some twenty console variables for it
 (`Blizzard_Gamepad/Core.lua`). Against a fresh client's values they change little for enemies:
 the pick has to be in front of the player (`SoftTargetEnemyArc` 1 instead of 2) and is no longer
 made the target by the game itself (`SoftTargetForce` 0), because that mode's own code targets it
-on a harmful cast with `TargetUnit`, which is protected. FreeControl offers the first as a
+on a harmful cast with `TargetUnit`, which is protected. Gamepad Unlocked offers the first as a
 setting and leaves the second alone, since without the protected half it would only take
 something away.
 
 An error while drawing the bar is never silent: it goes to the game's error handler as usual, the
-first one is also said in chat, and `/fc status` lists them. The game hides addon errors by
+first one is also said in chat, and `/gpu status` lists them. The game hides addon errors by
 default, which is how the bar went on passing sealed numbers to its sweeps up to version 1.1.1.
 [LibActionButton](https://github.com/Nevcairiel/LibActionButton-1.0), the button library behind
 Bartender4 and ConsolePort, draws cooldowns from duration objects on this client; reading how it
 does that is what pointed to the cause.
 
-    python3 tools/make_art.py        # redraw FreeControl/Art/*.tga      (Pillow, numpy, cairosvg or Inkscape)
+    python3 tools/make_art.py        # redraw GamepadUnlocked/Art/*.tga      (Pillow, numpy, cairosvg or Inkscape)
     python3 tools/preview.py         # docs/preview.png: the bar as the addon lays it out
     python3 tools/make_listing.py    # the README and CurseForge pictures (uses the Inter font if installed)
 
@@ -530,7 +533,7 @@ a model, so a pass shows the addon is consistent with that model, not that the g
 <details>
 <summary>What the simulator run covers, and what it cannot</summary>
 
-This loads FreeControl next to all 272 of Blizzard's Forever interface addons (build
+This loads Gamepad Unlocked next to all 272 of Blizzard's Forever interface addons (build
 1.60.1.70707) in [wow-ui-sim](https://github.com/Osso/wow-ui-sim), inside throw-away Docker
 containers with no network. The secure templates, the restricted environment, the state drivers
 and the settings panel are Blizzard's own Lua there, and the simulator models combat lockdown and
@@ -547,7 +550,7 @@ combat, has no stick pointer of its own (the tests stand in for it), has no real
 input (the tests click the bound button from a secure call stack instead, so that two buttons
 held together reach the combination's binding and not the button's is not something it shows),
 has no controller-slot
-validity check (so FreeControl falls back to the regular bar slots there unless a test stands in
+validity check (so Gamepad Unlocked falls back to the regular bar slots there unless a test stands in
 for it), and has no stances or forms. For those the test helper answers `[bonusbar:N]` from
 secure code, so Blizzard's state driver and the header's snippets do run for a stance coming up
 in a fight; which bar each form of each class brings up is the game's data, and is in neither
@@ -564,29 +567,29 @@ you drop an AddOns folder into. Its site says the files stay in the browser; it 
 **Releasing:** pushing a tag such as `v1.0.1` runs `.github/workflows/release.yml`. The
 [BigWigs packager](https://github.com/BigWigsMods/packager) builds the zip, attaches it to a
 GitHub release with `CHANGELOG.md` as the notes, and uploads it to CurseForge once the project id
-is in `FreeControl.toc`. The listing text, form fields and pictures live in [curseforge/](curseforge/).
+is in `GamepadUnlocked.toc`. The listing text, form fields and pictures live in [curseforge/](curseforge/).
 
 ## Licence and credits
 
-FreeControl is released under the [MIT licence](LICENSE). One file is the exception:
+Gamepad Unlocked is released under the [MIT licence](LICENSE). One file is the exception:
 `tools/sim/lab/image/Dockerfile` is adapted from [wow-ui-sim](https://github.com/Osso/wow-ui-sim)
 and stays under the GPL 3.0, whose text sits next to it. It is test tooling and is not part of the
 addon you install.
 
 The chat keyboard's frame, its word prediction, its channel row and the quick phrases
-(`FreeControl/Chat/`) are ported from
+(`GamepadUnlocked/Chat/`) are ported from
 [Easy Controller - Forever](https://github.com/moust4ki/EasyControllerWowForever) by moust4ki,
-under its MIT licence; the pictures in `FreeControl/Chat/Textures/` are that addon's. The keys
-themselves and their buttons (`Keyboard.lua`, `Input.lua`) are FreeControl's own, on that addon's
+under its MIT licence; the pictures in `GamepadUnlocked/Chat/Textures/` are that addon's. The keys
+themselves and their buttons (`Keyboard.lua`, `Input.lua`) are Gamepad Unlocked's own, on that addon's
 key layouts. The five
 word lists (`Dict_*.lua`) come with it from
 [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave and are under
 CC-BY-SA-4.0. Both notices are in
-[FreeControl/Chat/LICENSE-EasyController.txt](FreeControl/Chat/LICENSE-EasyController.txt), which
+[GamepadUnlocked/Chat/LICENSE-EasyController.txt](GamepadUnlocked/Chat/LICENSE-EasyController.txt), which
 ships in the addon's zip.
 
 The rest of the addon's artwork is drawn by the scripts in `tools/`, and the addon ships no Blizzard art. The
 spell icons that appear in the pictures are Blizzard Entertainment's, shown the way any screenshot
 of the game shows them; they are not part of the addon and are not covered by the MIT licence.
-World of Warcraft is a trademark of Blizzard Entertainment. FreeControl is a fan-made addon and is
+World of Warcraft is a trademark of Blizzard Entertainment. Gamepad Unlocked is a fan-made addon and is
 not affiliated with or endorsed by Blizzard.

@@ -1,14 +1,14 @@
-![FreeControl: the cross hotbar over a sunny city, with the right-trigger set selected](https://raw.githubusercontent.com/skytruax/FreeControl/main/curseforge/web/01-hero.jpg?v=1.6.0)
+![Gamepad Unlocked: the cross hotbar over a sunny city, with the right-trigger set selected](https://raw.githubusercontent.com/apoguita/GamepadUnlocked/main/curseforge/web/01-hero.jpg?v=1.6.0)
 
 ## Play Forever with a controller. Keep the rest of your game.
 
-**FreeControl gives you the best part of Forever's controller mode, the trigger-driven cross hotbar, and leaves everything else exactly the way you like it.**
+**Gamepad Unlocked gives you the best part of Forever's controller mode, the trigger-driven cross hotbar, and leaves everything else exactly the way you like it.**
 
 Forever's built-in Gamepad UI has a great idea at its heart: hold LT, RT or both, and your D-pad and face buttons become a whole new set of abilities. It is the layout console MMO players know from Final Fantasy XIV, and it feels fantastic on a controller. The catch is that switching Gamepad UI on also takes over your targeting, your menus and your whole interface layout.
 
-FreeControl is that hotbar on its own. The game stays in normal mode. Your targeting stays yours. Your menus stay the ones you know. Pick up the controller and play.
+Gamepad Unlocked is that hotbar on its own. The game stays in normal mode. Your targeting stays yours. Your menus stay the ones you know. Pick up the controller and play.
 
-![The bar with no trigger held, then LT, then LT and RT, then RT: the held set grows and the others fade](https://raw.githubusercontent.com/skytruax/FreeControl/main/docs/demo.gif?v=1.6.0)
+![The bar with no trigger held, then LT, then LT and RT, then RT: the held set grows and the others fade](https://raw.githubusercontent.com/apoguita/GamepadUnlocked/main/docs/demo.gif?v=1.6.0)
 
 ## Why you will like it
 
@@ -16,19 +16,19 @@ FreeControl is that hotbar on its own. The game stays in normal mode. Your targe
 
 Four sets of eight on the D-pad and face buttons: one with no trigger, one for LT, one for RT, one for both. The set you are holding grows and the others step back, so you always know where you are.
 
-![The four sets: no trigger, LT, RT, and LT with RT](https://raw.githubusercontent.com/skytruax/FreeControl/main/curseforge/web/02-sets.jpg?v=1.6.0)
+![The four sets: no trigger, LT, RT, and LT with RT](https://raw.githubusercontent.com/apoguita/GamepadUnlocked/main/curseforge/web/02-sets.jpg?v=1.6.0)
 
 ### Drop anything, anywhere
 
-Drag spells, items and macros straight from your spellbook and bags onto any slot. FreeControl uses the same slots as Blizzard's controller bars, so whatever you already set up in Gamepad UI mode is waiting for you, and it does not rearrange the action bars you already have.
+Drag spells, items and macros straight from your spellbook and bags onto any slot. Gamepad Unlocked uses the same slots as Blizzard's controller bars, so whatever you already set up in Gamepad UI mode is waiting for you, and it does not rearrange the action bars you already have.
 
-![A spell being dragged onto an empty slot of the bar](https://raw.githubusercontent.com/skytruax/FreeControl/main/curseforge/web/03-drop.jpg?v=1.6.0)
+![A spell being dragged onto an empty slot of the bar](https://raw.githubusercontent.com/apoguita/GamepadUnlocked/main/curseforge/web/03-drop.jpg?v=1.6.0)
 
 ### One button for the world
 
 Interact loots the corpse next to you, talks to the NPC in front of you, opens the chest, and attacks your target when there is nothing else to do.
 
-![The Interact button: loot, talk, open, attack](https://raw.githubusercontent.com/skytruax/FreeControl/main/curseforge/web/04-interact.jpg?v=1.6.0)
+![The Interact button: loot, talk, open, attack](https://raw.githubusercontent.com/apoguita/GamepadUnlocked/main/curseforge/web/04-interact.jpg?v=1.6.0)
 
 ### Three pages, a button press apart
 
@@ -42,13 +42,13 @@ The bumpers, stick clicks, Start, Back and paddles are ordinary buttons, and the
 
 Buttons pressed together count too. On the *Combinations* page, hold LB and press another button, and the pair has a job of its own: LB + D-pad Up for a party member, or LB + RB + D-pad Right for the next page. You choose which buttons are the ones to hold.
 
-![A sketch of the normal interface with the FreeControl bar as the one thing added](https://raw.githubusercontent.com/skytruax/FreeControl/main/curseforge/web/05-normal-mode.jpg?v=1.6.0)
+![A sketch of the normal interface with the Gamepad Unlocked bar as the one thing added](https://raw.githubusercontent.com/apoguita/GamepadUnlocked/main/curseforge/web/05-normal-mode.jpg?v=1.6.0)
 
 ### Made for combat
 
 Every slot shows what a normal action bar shows: cooldowns with a countdown, item counts, range and out-of-mana colouring. Sets switch in the middle of a fight, the button sinks under your thumb, and its cooldown shows the moment it starts. An equipped item is ringed in the colour of its rarity.
 
-![Slots showing a cooldown, out of range, not enough energy, not usable, an item count and an action in progress](https://raw.githubusercontent.com/skytruax/FreeControl/main/curseforge/web/06-combat.jpg?v=1.6.0)
+![Slots showing a cooldown, out of range, not enough energy, not usable, an item count and an action in progress](https://raw.githubusercontent.com/apoguita/GamepadUnlocked/main/curseforge/web/06-combat.jpg?v=1.6.0)
 
 ### Every stance and form has its own buttons
 
@@ -62,7 +62,7 @@ Already have Cat and Bear bars set up in the normal interface? They are on the l
 
 Xbox, PlayStation and Nintendo button labels, matched to the controller you plug in.
 
-![The same set with Xbox, PlayStation and Nintendo labels](https://raw.githubusercontent.com/skytruax/FreeControl/main/curseforge/web/07-controllers.jpg?v=1.6.0)
+![The same set with Xbox, PlayStation and Nintendo labels](https://raw.githubusercontent.com/apoguita/GamepadUnlocked/main/curseforge/web/07-controllers.jpg?v=1.6.0)
 
 And two more things:
 
@@ -71,44 +71,44 @@ And two more things:
 
 ## Up and running in a minute
 
-1. Leave *Options > Gamepad > Enable Gamepad UI* **off**. FreeControl stands down while that mode is on.
+1. Leave *Options > Gamepad > Enable Gamepad UI* **off**. Gamepad Unlocked stands down while that mode is on.
 2. Log in with your controller connected. The bar appears above your action bars.
 3. Drag your spells onto the slots. Hold LT, RT or both to reach the other sets.
 4. With no trigger held, the D-pad is four more action slots, X is Interact, Y brings out the mouse pointer, B is Cancel / game menu, and A is Jump. Click any of them on the bar to change what it does.
-5. Give your bumpers and paddles their jobs under *Other buttons* in the settings (`/fc buttons`). Next page and previous page are at the top of the list. Buttons pressed together get theirs under *Combinations* (`/fc combos`).
+5. Give your bumpers and paddles their jobs under *Other buttons* in the settings (`/gpu buttons`). Next page and previous page are at the top of the list. Buttons pressed together get theirs under *Combinations* (`/gpu combos`).
 
-Type `/fc` for the settings, `/fc unlock` to drag the bar where you want it, and `/fc status` to see what the addon sees, which helps in a bug report.
+Type `/gpu` for the settings, `/gpu unlock` to drag the bar where you want it, and `/gpu status` to see what the addon sees, which helps in a bug report.
 
-![The bar with every slot empty, labelled set by set](https://raw.githubusercontent.com/skytruax/FreeControl/main/curseforge/web/08-controls.jpg?v=1.6.0)
+![The bar with every slot empty, labelled set by set](https://raw.githubusercontent.com/apoguita/GamepadUnlocked/main/curseforge/web/08-controls.jpg?v=1.6.0)
 
 ## Mouse mode: a pointer on your sticks
 
 Some things still want a mouse: a vendor, a quest window, your bags, dragging a spell onto the bar. Mouse mode gives you one without putting the controller down.
 
-![Mouse mode: Y brings the pointer out, the left stick click is the left mouse button and the right stick click the right](https://raw.githubusercontent.com/skytruax/FreeControl/main/curseforge/web/09-mouse-mode.jpg?v=1.6.0)
+![Mouse mode: Y brings the pointer out, the left stick click is the left mouse button and the right stick click the right](https://raw.githubusercontent.com/apoguita/GamepadUnlocked/main/curseforge/web/09-mouse-mode.jpg?v=1.6.0)
 
-1. Press **Y** with no trigger held: the button wearing FreeControl's mascot, a little black dog that is half chihuahua, half beetle. The mouse pointer comes out, and the button lights up.
+1. Press **Y** with no trigger held: the button wearing Gamepad Unlocked's mascot, a little black dog that is half chihuahua, half beetle. The mouse pointer comes out, and the button lights up.
 2. Steer the pointer with the **right stick**.
 3. Click the **left stick** to left-click. Hold it while you steer to drag.
 4. Click the **right stick** to right-click: use, sell, loot, talk.
 5. Press Y again and the pointer is gone. Jumping puts it away too.
 
-The triggers keep choosing your sets the whole time. The two click buttons and the pointer's speed are yours to change on the *Mouse mode* page of the settings (`/fc`).
+The triggers keep choosing your sets the whole time. The two click buttons and the pointer's speed are yours to change on the *Mouse mode* page of the settings (`/gpu`).
 
-There is nothing to set up: FreeControl binds Y itself, the same way it binds Interact. To have Y do something else, click it on the bar; any other no-trigger button can be the mouse button instead (choose *Mouse pointer on / off*), and so can a bumper or a paddle, from the *Other buttons* page.
+There is nothing to set up: Gamepad Unlocked binds Y itself, the same way it binds Interact. To have Y do something else, click it on the bar; any other no-trigger button can be the mouse button instead (choose *Mouse pointer on / off*), and so can a bumper or a paddle, from the *Other buttons* page.
 
 Rather have one more spell? Untick *Mouse mode* in the settings and Y is an ordinary action slot instead, with an action of its own on each page. The game still brings out its own pointer when a window needs one, and your two click buttons still click.
 
 Playing with a real mouse in your other hand? The game brings its stick pointer out by itself whenever a window opens, which gets in the mouse's way. Untick *The game may bring the pointer out* on the *Mouse mode* page as well, and nothing on the controller takes the pointer.
 
-## FreeControl, Gamepad UI mode or ConsolePort?
+## Gamepad Unlocked, Gamepad UI mode or ConsolePort?
 
-- **Gamepad UI mode**, built into Forever, is the game's whole controller interface: hotbar, menus, targeting and layout together. FreeControl is only the hotbar. It shows the same action slots and stands down whenever that mode is on, so you can go back and forth without setting anything up twice.
-- **ConsolePort** is a complete controller interface addon, with its own bars, cursor, menus and targeting tools. If you want the whole game built around the gamepad, that is the one to look at. FreeControl is for players who want the stock interface plus a cross hotbar and nothing more. The two have not been tried together, and both bind the controller's buttons, so run one at a time.
+- **Gamepad UI mode**, built into Forever, is the game's whole controller interface: hotbar, menus, targeting and layout together. Gamepad Unlocked is only the hotbar. It shows the same action slots and stands down whenever that mode is on, so you can go back and forth without setting anything up twice.
+- **ConsolePort** is a complete controller interface addon, with its own bars, cursor, menus and targeting tools. If you want the whole game built around the gamepad, that is the one to look at. Gamepad Unlocked is for players who want the stock interface plus a cross hotbar and nothing more. The two have not been tried together, and both bind the controller's buttons, so run one at a time.
 
 ## What it changes in your game
 
-While it is active, FreeControl sets a few console variables, and puts your own values back at logout or when you switch it off:
+While it is active, Gamepad Unlocked sets a few console variables, and puts your own values back at logout or when you switch it off:
 
 - controller input is turned on, if it was off (this is not Gamepad UI mode);
 - the Interact key behaviour is turned on, with the reach Gamepad UI mode uses;
@@ -126,7 +126,7 @@ It binds the D-pad, the face buttons and the triggers with override bindings. Th
 - A Druid's left set and D-pad keep their form actions in the slots of the game's own action bar for that form, so what you drop on them in a form shows on that bar as well.
 - Stances and forms change the buttons on one page: page 1, unless the Gamepad options put the stance bar on another.
 - The game's controller slots have no place for the face buttons with no trigger held. One you turn into an action slot (which is what Y becomes with mouse mode off) keeps its action, one for each page, on the second page of the game's main action bar.
-- A button you hold for combinations has no job of its own, and the buttons FreeControl uses itself (D-pad, face buttons, triggers, the two click buttons) cannot be the ones held. They can be the button a combination ends in.
+- A button you hold for combinations has no job of its own, and the buttons Gamepad Unlocked uses itself (D-pad, face buttons, triggers, the two click buttons) cannot be the ones held. They can be the button a combination ends in.
 - Targeting is the game's own. *Gamepad UI enemy targeting* in the settings narrows the enemy the game picks for you to those in front of you, as that mode does; making it your target when you attack is something the game keeps for its own interface.
 - There is no vehicle or possess bar yet. Use the game's own bar for those.
 - Triggers are hold-to-select. There is no tap-to-toggle yet.
@@ -149,4 +149,4 @@ I hope you like it too.
 
 ## Feedback
 
-Found a bug or have an idea? The issue tracker and the source are on GitHub: [github.com/skytruax/FreeControl](https://github.com/skytruax/FreeControl)
+Found a bug or have an idea? The issue tracker and the source are on GitHub: [github.com/apoguita/GamepadUnlocked](https://github.com/apoguita/GamepadUnlocked)

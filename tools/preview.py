@@ -23,7 +23,7 @@ import game_icons  # noqa: E402
 import placeholder_icons  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ART = os.path.join(ROOT, "FreeControl", "Art")
+ART = os.path.join(ROOT, "GamepadUnlocked", "Art")
 DOCS = os.path.join(ROOT, "docs")
 
 ACTIVE_SCALE, INACTIVE_ALPHA = 1.2, 0.8  # the addon's defaults (Core.lua)
@@ -42,7 +42,7 @@ TINTS = {"unusable": (0.4, 0.4, 0.4), "nomana": (0.5, 0.5, 1.0), "range": (0.9, 
 # Layout numbers, read from the addon so the picture cannot drift from the code
 # ---------------------------------------------------------------------------
 def read_layout():
-    src = open(os.path.join(ROOT, "FreeControl", "Layout.lua")).read()
+    src = open(os.path.join(ROOT, "GamepadUnlocked", "Layout.lua")).read()
 
     def numbers(pattern):
         return [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", re.search(pattern, src, re.S).group(1))]

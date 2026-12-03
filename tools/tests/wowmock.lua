@@ -1,4 +1,4 @@
--- A small stand-in for the parts of the WoW client that FreeControl touches, strict enough to
+-- A small stand-in for the parts of the WoW client that Gamepad Unlocked touches, strict enough to
 -- catch real mistakes:
 --
 --   * frames only have the widget methods listed here, so a misspelt method is an error;
@@ -13,10 +13,10 @@
 --   * while the stick pointer is out, the two buttons named by the click console variables are
 --     mouse buttons: a real click over the interface, the button's own binding over the world;
 --   * using the controller puts the client in camera mode ("free look"), in which the pointer is
---     hidden even if a stick has been told to steer it. FreeControl 1.2.0 asked for the pointer
+--     hidden even if a stick has been told to steer it. Gamepad Unlocked 1.2.0 asked for the pointer
 --     without ending camera mode, and a player pressing its button saw nothing;
 --   * learning a new rank of a spell changes the spell book and nothing else: the controller's
---     slots keep the rank they hold, which is what players saw up to FreeControl 1.3.2. A slot is
+--     slots keep the rank they hold, which is what players saw up to Gamepad Unlocked 1.3.2. A slot is
 --     filled through the cursor, outside combat, as a hand would fill it.
 --   * a character has the stances or forms of its class (M.FORMS, the classic rules). Changing
 --     form changes which stance bar is up for the forms that have one, announces it the way the
@@ -46,10 +46,12 @@ local M = {
 		GamePadCursorSpeedStart = "0.1", GamePadCursorSpeedAccel = "2", GamePadCursorSpeedMax = "1",
 		GamePadCursorCentering = "0", GamePadCursorCenteredEmulation = "1", GamePadCursorAutoEnable = "1",
 		GamePadCursorAutoDisableSticks = "2", GamePadCursorAutoDisableJump = "1", GamePadCursorForTargeting = "1",
-		SoftTargetEnemy = "1", SoftTargetEnemyArc = "2", SoftTargetForce = "1",
+		SoftTargetEnemy = "1", SoftTargetEnemyArc = "2", SoftTargetForce = "1", SoftTargetWithLocked = "1",
 		GamePadEmulateShift = "PADLTRIGGER", GamePadEmulateCtrl = "PADLSHOULDER", GamePadEmulateAlt = "none",
 	},
 	floatCVars = { SoftTargetInteractRange = true }, -- the client stores these as "20.000000"
+	-- Not secure (C_CVar.GetCVarInfo on Forever 1.60.1, per WowVision): an addon may change these in a fight.
+	openCVars = { SoftTargetWithLocked = true },
 	actions = {},          -- [slot] = { texture, usable, noMana, cooldown, count, current, equipped, text }
 	used = {},             -- UseAction calls: { slot, unit, button }
 	commands = {},         -- binding commands run: { name, "down" | "up" }
@@ -97,6 +99,10 @@ local M = {
 	down = {},             -- [key] = true while the key is physically held
 	all = {},              -- every frame, for M.Advance
 	now = 100,             -- seconds on the game's clock
+	-- Where the controller's sticks are, as GetGamePadState reports them: [place] = { x, y }.
+	-- The places are named as the client names them (C_GamePad.StickIndexToConfigName).
+	sticks = {},
+	stickNames = { "Left", "Right", "Movement", "Camera" },
 }
 Mock = M
 
@@ -161,7 +167,9 @@ for _, name in ipairs({ "SetPoint", "ClearAllPoints", "SetAllPoints", "SetSize",
 	"SetWordWrap", "SetJustifyH", "SetFontObject",
 	-- What the chat keyboard and the quick phrases window draw with (the Chat folder).
 	"SetFont", "SetShadowOffset", "SetShadowColor", "SetTextColor", "SetJustifyV", "SetMaxLines", "SetRotation",
-	"SetGradient", "SetHorizTile", "SetVertTile", "SetThickness", "SetStartPoint", "SetEndPoint" }) do
+	"SetGradient", "SetHorizTile", "SetVertTile", "SetThickness", "SetStartPoint", "SetEndPoint",
+	-- And Gamepad Unlocked's settings window (Console.lua).
+	"SetSpacing" }) do
 	Region[name] = function(self, ...) self.calls[name] = { ... } end
 end
 -- Every picture the addon asks for is noted, so a test can check that the file is there: a
@@ -180,6 +188,7 @@ function Region:SetAtlas(name)
 end
 -- How wide a text is drawn: this model's letters are all 7 wide.
 function Region:GetStringWidth() return #(self.text or "") * 7 end
+function Region:GetStringHeight() return 14 end
 function Region:SetAlpha(alpha) self.alpha = alpha end
 function Region:GetAlpha() return self.alpha end
 function Region:Show() self.shown = true end
@@ -188,7 +197,7 @@ function Region:SetShown(shown) self.shown = shown and true or false end
 function Region:IsShown() return self.shown end
 function Region:SetText(text) self.text = text end
 -- The client has no text to give back for a font string that was never given any, or was given
--- the empty string: it answers nil, not "". (FreeControl 1.5.0 took that answer for a title.)
+-- the empty string: it answers nil, not "". (Gamepad Unlocked 1.5.0 took that answer for a title.)
 function Region:GetText()
 	if self.text == "" then return nil end
 	return self.text
@@ -247,6 +256,11 @@ for _, name in ipairs({ "SetPoint", "ClearAllPoints", "SetAllPoints", "SetSize",
 		if isProtected then guard(self, name) end
 		self.__calls[name] = { ... }
 	end
+end
+
+-- The settings window (Console.lua): a frame dragged with the mouse, a list turned with its wheel.
+for _, name in ipairs({ "EnableMouseWheel", "StartMoving", "StopMovingOrSizing" }) do
+	Frame[name] = function(self, ...) self.__calls[name] = { ... } end
 end
 
 function Frame:GetName() return self.__name end
@@ -474,6 +488,15 @@ local RESTRICTED = {
 	format = string.format, strsub = string.sub, strlen = string.len, floor = math.floor, max = math.max, min = math.min,
 	-- Blizzard_RestrictedAddOnEnvironment/RestrictedEnvironment.lua lets snippets ask this.
 	UnitExists = function(unit) return unit == "player" or M.units[unit] == true end,
+	-- And this: C_GamePad.GetDeviceMappedState(), the sticks with x, y and len each.
+	GetGamePadState = function()
+		local sticks = {}
+		for index = 1, #M.stickNames do
+			local stick = M.sticks[index] or { 0, 0 }
+			sticks[index] = { x = stick[1], y = stick[2], len = math.sqrt(stick[1] ^ 2 + stick[2] ^ 2) }
+		end
+		return { stickCount = #M.stickNames, sticks = sticks }
+	end,
 }
 
 function Handle(frame)
@@ -501,6 +524,15 @@ function Handle(frame)
 	function h:Show() target():Show() end
 	function h:Hide() target():Hide() end
 	function h:IsShown() return target():IsShown() end
+	function h:IsVisible() return target():IsVisible() end
+	-- Handles of the children; in combat only of those explicitly protected (RestrictedFrames.lua).
+	function h:GetChildren()
+		local found = {}
+		for _, child in ipairs(target().__children or {}) do
+			if not M.combat or child.__protected then found[#found + 1] = Handle(child) end
+		end
+		return unpack(found)
+	end
 	function h:ClearBindings() ClearOverrideBindings(target()) end
 	function h:ClearBinding(key) SetOverrideBinding(target(), true, key, nil) end
 	function h:SetBindingClick(priority, key, name, button)
@@ -535,9 +567,10 @@ function RunSnippet(frame, signature, body, ...)
 	local fn = factory()
 	setfenv(fn, frame.__env)
 	M.secure = M.secure + 1
-	local ok, err = pcall(fn, ...)
+	local results = { pcall(fn, ...) }
 	M.secure = M.secure - 1
-	if not ok then error(err, 0) end
+	if not results[1] then error(results[2], 0) end
+	return unpack(results, 2, table.maxn(results))
 end
 
 local function addHandlerMethods(frame)
@@ -611,6 +644,9 @@ function SecureActionButton_OnClick(self, inputButton, down, isKeyPress, isSecur
 	useOnKeyDown = not isSecureMousePress and (useOnKeyDown or pressAndHoldAction)
 	local clickAction = (down and useOnKeyDown) or (not down and not useOnKeyDown)
 	if clickAction then
+		if self:GetAttribute("type") == nil then
+			return true
+		end
 		if self:GetAttribute("type") == "target" then
 			-- SECURE_ACTIONS.target: a button with no unit targets nothing.
 			local unit = self:GetAttribute("unit")
@@ -621,6 +657,12 @@ function SecureActionButton_OnClick(self, inputButton, down, isKeyPress, isSecur
 			-- SECURE_ACTIONS.togglemenu: the game's own menu for the button's unit, at the pointer.
 			M.menusOpened = M.menusOpened or {}
 			M.menusOpened[#M.menusOpened + 1] = self:GetAttribute("unit")
+			return true
+		end
+		if self:GetAttribute("type") == "macro" and self:GetAttribute("macro") then
+			-- SECURE_ACTIONS.macro with a macro of the player's: RunMacro, by its name.
+			M.macrosRun = M.macrosRun or {}
+			M.macrosRun[#M.macrosRun + 1] = self:GetAttribute("macro")
 			return true
 		end
 		if self:GetAttribute("type") == "macro" then
@@ -664,8 +706,12 @@ local TEMPLATES = {
 		end
 		f.__secureClick = true
 	end,
+	-- A party frame addon's header and its buttons (EllesmereUI's ERFPartyHeader, for one).
+	SecureGroupHeaderTemplate = function(f) f.__protected = true end,
+	SecureUnitButtonTemplate = function(f) f.__protected = true end,
 	CooldownFrameTemplate = noop,
 	UIPanelButtonTemplate = noop,
+	InputBoxTemplate = noop,
 	-- A tooltip of the addon's own. What it was asked to show is kept for the scenarios.
 	GameTooltipTemplate = function(f)
 		f.__shown = false
@@ -680,7 +726,11 @@ function CreateFrame(kind, name, parent, templates)
 		__attrs = {}, __scripts = {}, __addonScript = {}, __calls = {}, __clicks = { down = false, up = true },
 		__center = { 400, 300 }, __state = "NORMAL",
 	}, Frame)
-	if parent then frame.__level = parent.__level + 1 end
+	if parent then
+		frame.__level = parent.__level + 1
+		parent.__children = parent.__children or {}
+		parent.__children[#parent.__children + 1] = frame
+	end
 	if templates then
 		for template in templates:gmatch("[^,%s]+") do
 			local apply = TEMPLATES[template]
@@ -1024,7 +1074,7 @@ local function listedCommands()
 			list[#list + 1] = command
 		end
 	end
-	for name in ReadFile("FreeControl/Bindings.xml"):gmatch('<Binding name="([^"]+)"') do add(name) end
+	for name in ReadFile("GamepadUnlocked/Bindings.xml"):gmatch('<Binding name="([^"]+)"') do add(name) end
 	for _, command in pairs(M.userBindings or {}) do
 		if not command:find(" ") then add(command) end
 	end
@@ -1304,6 +1354,8 @@ function PlaceAction(slot)
 end
 function ClearCursor() setCursor(nil) end
 function GetCursorInfo()
+	if type(M.cursor) == "table" and M.cursor.kind == "item" then return "item", M.cursor.item end
+	if type(M.cursor) == "table" and M.cursor.kind == "macro" then return "macro", M.cursor.index end
 	if type(M.cursor) == "table" then return M.cursor.kind, nil, nil, M.cursor.spell end
 	return M.cursor
 end
@@ -1354,6 +1406,34 @@ function C_Spell.PickupSpell(spell)
 	if M.combat and insecure() then error("BLOCKED: PickupSpell in combat", 2) end
 	if M.unknownSpells and M.unknownSpells[spell] then return end
 	setCursor({ kind = "spell", spell = spell })
+end
+function C_Spell.GetSpellTexture(spell) return C_Spell.GetSpellName(spell) and ("spell " .. spell) or nil end
+-- The player's macros: M.macros[name] = icon. GetMacroInfo takes the name or the number.
+M.macros = {}
+function GetMacroInfo(which)
+	if type(which) == "number" then
+		local names = {}
+		for name in pairs(M.macros) do names[#names + 1] = name end
+		table.sort(names)
+		which = names[which]
+	end
+	if which and M.macros[which] then return which, M.macros[which] end
+	return nil
+end
+function PickupMacro(which)
+	if M.combat and insecure() then error("BLOCKED: PickupMacro in combat", 2) end
+	local names = {}
+	for name in pairs(M.macros) do names[#names + 1] = name end
+	table.sort(names)
+	for index, name in ipairs(names) do
+		if name == which then setCursor({ kind = "macro", index = index }) end
+	end
+end
+C_Item.GetItemIconByID = function(item) return "item " .. item end
+C_Item.GetItemNameByID = function(item) return M.itemNames and M.itemNames[item] end
+C_Item.PickupItem = function(item)
+	if M.combat and insecure() then error("BLOCKED: PickupItem in combat", 2) end
+	setCursor({ kind = "item", item = item })
 end
 function C_Spell.GetSpellName(spell)
 	for _, item in ipairs(M.book) do
@@ -1485,7 +1565,7 @@ function InCombatLockdown() return M.combat end
 function GetCVar(name) return M.cvars[name] end
 function SetCVar(name, value)
 	assert(M.cvars[name] ~= nil, "unknown cvar " .. tostring(name))
-	if M.combat and insecure() then error("BLOCKED: SetCVar in combat", 2) end
+	if M.combat and insecure() and not M.openCVars[name] then error("BLOCKED: SetCVar in combat", 2) end
 	M.cvars[name] = M.floatCVars[name] and ("%.6f"):format(tonumber(value)) or tostring(value)
 end
 function GetCVarBool(name) return M.cvars[name] == "1" end
@@ -1504,7 +1584,16 @@ function xpcall(fn, handler, ...)
 	return plainXpcall(function() return fn(unpack(arguments, 1, count)) end, handler)
 end
 
-C_AddOns = { GetAddOnMetadata = function(_, field) return field == "Version" and "test" or nil end }
+-- M.addons: the other addons loaded, by folder name. M.disabled: those turned off, { name, character }.
+M.addons, M.disabled = {}, {}
+C_AddOns = {
+	GetAddOnMetadata = function(_, field) return field == "Version" and "test" or nil end,
+	IsAddOnLoaded = function(name) local loaded = M.addons[name] == true; return loaded, loaded end,
+	DisableAddOn = function(name, character)
+		assert(type(character) == "string", "DisableAddOn wants a character name")
+		M.disabled[#M.disabled + 1] = { name, character }
+	end,
+}
 Enum = {
 	InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 },
 	SpellBookSpellBank = { Player = 0, Pet = 1 },
@@ -1516,6 +1605,7 @@ C_GamePad = {
 	GetAllDeviceIDs = function() return { 1 } end,
 	GetActiveDeviceID = function() return 1 end,
 	GetDeviceMappedState = function() return { labelStyle = M.labelStyle or "Letters" } end,
+	StickIndexToConfigName = function(index) return M.stickNames[index + 1] end, -- counts from 0
 }
 -- Asking for the pointer does not end camera mode: that is a separate request.
 function SetGamePadCursorControl(enabled)
@@ -1710,7 +1800,15 @@ function M.RunMacroText(text)
 	for line in text:gmatch("[^\n]+") do
 		local command, rest = line:match("^(/%S+)%s*(.*)$")
 		local number = command and tonumber(command:match("^/(%d+)$"))
-		if command == "/r" then
+		if command == "/click" then
+			local name, mouseButton, down = rest:match("^(%S+)%s*(%S*)%s*(%S*)$")
+			local frame = assert(M.frames[name], "/click of an unknown frame " .. tostring(name))
+			mouseButton = mouseButton ~= "" and mouseButton or "LeftButton"
+			down = down == "true" or down == "1"
+			runScript(frame, "PreClick", mouseButton, down)
+			runScript(frame, "OnClick", mouseButton, down)
+			runScript(frame, "PostClick", mouseButton, down)
+		elseif command == "/r" then
 			C_ChatInfo.SendChatMessage(rest, "WHISPER", nil, M.lastTell)
 		elseif number then
 			C_ChatInfo.SendChatMessage(rest, "CHANNEL", nil, number)

@@ -1,5 +1,5 @@
 -- Pages, stances and the Other buttons page against Blizzard's real Forever interface code.
--- Runs after 01_freecontrol.lua, in the same simulator session.
+-- Runs after 01_gamepadunlocked.lua, in the same simulator session.
 --
 -- What is Blizzard's own here: the secure handler templates and the restricted environment the
 -- page and stance snippets run in, the state driver that tells the bar which stance bar is up,
@@ -11,7 +11,7 @@
 --     and is not in the simulator: tools/tests covers the classes by the classic rules.
 --   * the controller's slots. The simulator says where they start but cannot say which are
 --     valid, so three pages of 28 and five stance bars of 8 are declared valid here.
-local ns = FreeControl
+local ns = GamepadUnlocked
 local first = C_GamepadUI.GetFirstGamepadActionStorageSlotIndex()
 local SPELL = 19740
 
@@ -43,7 +43,7 @@ end
 local function Slots(set)
 	local out = {}
 	for index = 1, 8 do
-		local button, key = _G[("FreeControlButton%d_%d"):format(set, index)], _G[("FreeControlKey%d_%d"):format(set, index)]
+		local button, key = _G[("GamepadUnlockedButton%d_%d"):format(set, index)], _G[("GamepadUnlockedKey%d_%d"):format(set, index)]
 		if button:IsShown() then
 			assertEquals(tonumber(button:GetAttribute("action")), tonumber(key:GetAttribute("action")))
 			assertEquals(tonumber(button:GetAttribute("action")), ns.Buttons:GetSlot(set, index))
@@ -57,7 +57,7 @@ end
 local function BarSlots(set)
 	local out = {}
 	for index = 1, 8 do
-		local button = _G[("FreeControlButton%d_%d"):format(set, index)]
+		local button = _G[("GamepadUnlockedButton%d_%d"):format(set, index)]
 		if button:IsShown() then
 			out[#out + 1] = tonumber(button:GetAttribute("action"))
 		end
@@ -108,7 +108,7 @@ test("on the controller's slots the bar has three pages and two secure arrows", 
 	UseControllerSlots("none")
 	assertEquals("gamepad", ns.Layout.GetSlotSource())
 	assertEquals(3, ns.Layout.GetPageCount())
-	for _, button in ipairs({ FreeControlPageNext, FreeControlPagePrev }) do
+	for _, button in ipairs({ GamepadUnlockedPageNext, GamepadUnlockedPagePrev }) do
 		local protected, explicit = button:IsProtected()
 		assertTrue(protected)
 		assertTrue(explicit) -- or its click could not move the buttons in a fight
@@ -120,16 +120,16 @@ end)
 
 test("the arrows turn the page, round and round, out of a fight", function()
 	Reset()
-	Turn(FreeControlPageNext)
+	Turn(GamepadUnlockedPageNext)
 	ShowsPage(2)
-	Turn(FreeControlPageNext)
+	Turn(GamepadUnlockedPageNext)
 	ShowsPage(3)
-	Turn(FreeControlPageNext)
+	Turn(GamepadUnlockedPageNext)
 	ShowsPage(1)
-	Turn(FreeControlPagePrev)
+	Turn(GamepadUnlockedPagePrev)
 	ShowsPage(3)
-	Turn(FreeControlPagePrev)
-	Turn(FreeControlPagePrev)
+	Turn(GamepadUnlockedPagePrev)
+	Turn(GamepadUnlockedPagePrev)
 	ShowsPage(1)
 	Clean()
 end)
@@ -139,16 +139,16 @@ test("in a fight the arrows still turn the page, and a key casts from the page o
 	A_Admin.SetActionSlot(first + 32, SPELL) -- page 2, left set, first button
 	A_Admin.FireEvent("ACTIONBAR_SLOT_CHANGED", first + 32)
 	A_Admin.SetInCombat(true)
-	Turn(FreeControlPageNext)
+	Turn(GamepadUnlockedPageNext)
 	ShowsPage(2)
 	SimInput.KeyDown("PADLTRIGGER")
 	SimInput.PressKey("PADDLEFT")
 	SimInput.KeyUp("PADLTRIGGER")
 	assertTableEquals({ first + 32 }, used)
-	assertNotNil(FreeControlButton1_1.fc.icon:GetTexture()) -- drawn at once, in the fight
-	Turn(FreeControlPageNext)
+	assertNotNil(GamepadUnlockedButton1_1.fc.icon:GetTexture()) -- drawn at once, in the fight
+	Turn(GamepadUnlockedPageNext)
 	ShowsPage(3)
-	Turn(FreeControlPageNext)
+	Turn(GamepadUnlockedPageNext)
 	ShowsPage(1)
 	A_Admin.SetInCombat(false)
 	A_Admin.ClearActionSlot(first + 32)
@@ -159,7 +159,7 @@ test("a button the player bound to an arrow turns the page in a fight", function
 	Reset()
 	assertTrue(SetBinding("PADRSHOULDER", ns.Bindings.PAGE_COMMANDS.next) and true)
 	assertEquals("PADRSHOULDER", (GetBindingKey(ns.Bindings.PAGE_COMMANDS.next)))
-	assertEquals("FreeControl: next page", GetBindingName(ns.Bindings.PAGE_COMMANDS.next))
+	assertEquals("Gamepad Unlocked: next page", GetBindingName(ns.Bindings.PAGE_COMMANDS.next))
 	A_Admin.SetInCombat(true)
 	local down = SimInput.PressKey("PADRSHOULDER")
 	assertTrue(down)
@@ -175,11 +175,11 @@ end)
 test("turned from the settings in a fight, the page waits for the fight to end", function()
 	Reset()
 	A_Admin.SetInCombat(true)
-	SlashCmdList.FREECONTROL("page 3")
+	SlashCmdList.GAMEPADUNLOCKED("page 3")
 	assertEquals(PAGE[1][1], Slots(1)) -- ordinary code may not move the buttons now
 	A_Admin.SetInCombat(false)
 	ShowsPage(3)
-	SlashCmdList.FREECONTROL("page 1")
+	SlashCmdList.GAMEPADUNLOCKED("page 1")
 	ShowsPage(1)
 	Clean()
 end)
@@ -198,12 +198,12 @@ async_test("a stance bar coming up in a fight moves the changing groups, on the 
 		SimInput.KeyDown("PADLTRIGGER")
 		SimInput.PressKey("PAD1")
 		SimInput.KeyUp("PADLTRIGGER")
-		SimInput.PressKey("F8") -- the release binding installed by 01_freecontrol.lua
+		SimInput.PressKey("F8") -- the release binding installed by 01_gamepadunlocked.lua
 		SimInput.PressKey("PADDUP")
 		seen.used = table.concat(used, " ")
-		Turn(FreeControlPageNext)
+		Turn(GamepadUnlockedPageNext)
 		seen.page2 = { [0] = Slots(0), Slots(1), Slots(2), Slots(3) }
-		Turn(FreeControlPagePrev)
+		Turn(GamepadUnlockedPagePrev)
 		seen.backRight, seen.backLeft = Slots(2), BarSlots(1)
 		SimInput.SetStanceBar(5)
 		SimInput.AfterTicks(20, function()
@@ -248,13 +248,13 @@ async_test("a Druid on automatic: three groups change with the form, and status 
 	SimInput.SetStanceBar(1) -- Cat, by the classic rules
 	SimInput.AfterTicks(20, function()
 		local right, left, dpad = Slots(2), BarSlots(1), BarSlots(0)
-		local following = FreeControlHeader:GetAttribute("state-fc-stance")
+		local following = GamepadUnlockedHeader:GetAttribute("state-fc-stance")
 		-- The simulator's action bar API knows no stance; for the length of the report it says
 		-- what the macro condition says, as the client's would.
 		local hadOffset, hadIndex = C_ActionBar.GetBonusBarOffset, C_ActionBar.GetBonusBarIndex
 		C_ActionBar.GetBonusBarOffset = function() return 1 end
 		C_ActionBar.GetBonusBarIndex = function() return 7 end
-		SlashCmdList.FREECONTROL("status")
+		SlashCmdList.GAMEPADUNLOCKED("status")
 		C_ActionBar.GetBonusBarOffset, C_ActionBar.GetBonusBarIndex = hadOffset, hadIndex
 		SimInput.SetStanceBar(0)
 		SimInput.AfterTicks(20, function()
@@ -285,8 +285,8 @@ async_test("a shapeshift on a button that changes with the stance stays there wh
 	A_Admin.FireEvent("ACTIONBAR_SLOT_CHANGED", first + 12)
 	A_Admin.FireEvent("ACTIONBAR_SLOT_CHANGED", first + 13)
 	SimInput.AfterTicks(3, function() -- what is kept is worked out a moment after the slot changed
-		local kept = FreeControlHeader:GetAttribute("fc-keep-2-2-1")
-		local other = FreeControlHeader:GetAttribute("fc-keep-2-2-2")
+		local kept = GamepadUnlockedHeader:GetAttribute("fc-keep-2-2-1")
+		local other = GamepadUnlockedHeader:GetAttribute("fc-keep-2-2-2")
 		A_Admin.SetInCombat(true)
 		SimInput.SetStanceBar(2)
 		SimInput.AfterTicks(20, function()
@@ -303,7 +303,7 @@ async_test("a shapeshift on a button that changes with the stance stays there wh
 			A_Admin.FireEvent("ACTIONBAR_SLOT_CHANGED", first + 12)
 			A_Admin.FireEvent("ACTIONBAR_SLOT_CHANGED", first + 13)
 			SimInput.AfterTicks(20, function()
-				local after = FreeControlHeader:GetAttribute("fc-keep-2-2-1")
+				local after = GamepadUnlockedHeader:GetAttribute("fc-keep-2-2-1")
 				UseRegularBars()
 				done(function()
 					assertNotNil(form)
@@ -334,7 +334,7 @@ test("the Other buttons page builds in Blizzard's settings panel, and a job pick
 	ShowsPage(3)
 	assertTrue(ns.Options.Bind("PADPADDLE1", ""))
 	assertEquals("", GetBindingAction("PADPADDLE1"))
-	Turn(FreeControlPageNext)
+	Turn(GamepadUnlockedPageNext)
 	ShowsPage(1)
 	-- The left bumper is the game's Ctrl key until it has a job.
 	assertEquals("PADLSHOULDER", GetCVar("GamePadEmulateCtrl"))
@@ -366,9 +366,9 @@ async_test("a stance put on a button in one stance is there in the next, as for 
 		A_Admin.SetActionSlot(first + 84, form) -- the first stance's own slot for the right set's first button
 		A_Admin.FireEvent("ACTIONBAR_SLOT_CHANGED", first + 84)
 		SimInput.AfterTicks(3, function()
-			seen.keptInSecond = FreeControlHeader:GetAttribute("fc-keep-2-2-1")
-			seen.keptInNone = FreeControlHeader:GetAttribute("fc-keep-0-2-1")
-			seen.keptInFirst = FreeControlHeader:GetAttribute("fc-keep-1-2-1")
+			seen.keptInSecond = GamepadUnlockedHeader:GetAttribute("fc-keep-2-2-1")
+			seen.keptInNone = GamepadUnlockedHeader:GetAttribute("fc-keep-0-2-1")
+			seen.keptInFirst = GamepadUnlockedHeader:GetAttribute("fc-keep-1-2-1")
 			A_Admin.SetInCombat(true)
 			SimInput.SetStanceBar(2)
 			SimInput.AfterTicks(20, function()
@@ -420,7 +420,7 @@ test("a no-trigger button given a stance runs the game's own command for it and 
 	A_Admin.FireEvent("UPDATE_SHAPESHIFT_USABLE")
 	ns.db.roles[1] = was
 	assertTrue(ns.RequestRefresh())
-	assertEquals("CLICK FreeControlKey0_1:LeftButton", GetBindingAction("PADDLEFT", true))
+	assertEquals("CLICK GamepadUnlockedKey0_1:LeftButton", GetBindingAction("PADDLEFT", true))
 	Clean()
 end)
 
@@ -430,16 +430,16 @@ test("the pager is a plate under the both-triggers set, with an arrow at each en
 	local _, _, _, x, y = ns.Bars.pager:GetPoint(1)
 	assertEquals(0, x)
 	assertTrue(y < -100) -- below the bottom set (54 below the middle) and its labels at their held size
-	local _, _, _, nextX, nextY = FreeControlPageNext:GetPoint(1)
-	local _, _, _, prevX, prevY = FreeControlPagePrev:GetPoint(1)
+	local _, _, _, nextX, nextY = GamepadUnlockedPageNext:GetPoint(1)
+	local _, _, _, prevX, prevY = GamepadUnlockedPagePrev:GetPoint(1)
 	assertTrue(nextX > 0 and prevX < 0)
 	assertAlmostEquals(y, nextY, 0.001)
 	assertAlmostEquals(y, prevY, 0.001)
 	assertTrue(ns.Bars.pager:IsVisible())
 	assertNotNil(ns.Bars.pager.plate:GetTexture())
-	assertNotNil(FreeControlPageNext.fc.arrow:GetTexture())
-	FreeControlPageNext:GetScript("OnMouseDown")(FreeControlPageNext)
-	FreeControlPageNext:GetScript("OnMouseUp")(FreeControlPageNext)
+	assertNotNil(GamepadUnlockedPageNext.fc.arrow:GetTexture())
+	GamepadUnlockedPageNext:GetScript("OnMouseDown")(GamepadUnlockedPageNext)
+	GamepadUnlockedPageNext:GetScript("OnMouseUp")(GamepadUnlockedPageNext)
 	UseRegularBars()
 	Clean()
 end)
@@ -450,7 +450,7 @@ test("the page selector can be hidden while a bound button still turns the page,
 	ns.db.showPager = false
 	assertTrue(ns.RequestRefresh())
 	assertFalse(ns.Bars.pager:IsShown())
-	for _, arrow in ipairs({ FreeControlPageNext, FreeControlPagePrev }) do
+	for _, arrow in ipairs({ GamepadUnlockedPageNext, GamepadUnlockedPagePrev }) do
 		assertTrue(arrow:IsShown())          -- still there for a bound button
 		assertEquals(0, arrow:GetAlpha())    -- with nothing to see
 		assertFalse(arrow:IsMouseEnabled())  -- and nothing to click
@@ -465,7 +465,7 @@ test("the page selector can be hidden while a bound button still turns the page,
 	ns.db.pages = false
 	assertTrue(ns.RequestRefresh())
 	assertEquals(1, ns.Layout.GetPageCount())
-	assertFalse(FreeControlPageNext:IsShown())
+	assertFalse(GamepadUnlockedPageNext:IsShown())
 	assertEquals(PAGE[2][1], Slots(1))   -- the bar stays on the page it was on
 	SimInput.PressKey("PADRSHOULDER")
 	assertEquals(PAGE[2][1], Slots(1))   -- and the bound button turns nothing
@@ -475,8 +475,8 @@ test("the page selector can be hidden while a bound button still turns the page,
 	ns.db.pages, ns.db.showPager, ns.db.page = true, true, 1
 	assertTrue(ns.RequestRefresh())
 	assertTrue(ns.Bars.pager:IsVisible())
-	assertEquals(1, FreeControlPageNext:GetAlpha())
-	assertTrue(FreeControlPageNext:IsMouseEnabled())
+	assertEquals(1, GamepadUnlockedPageNext:GetAlpha())
+	assertTrue(GamepadUnlockedPageNext:IsMouseEnabled())
 	UseRegularBars()
 	Clean()
 end)
@@ -484,13 +484,13 @@ end)
 test("with mouse mode switched off its button is a slot with its own action on each page, and on again it is the mouse button", function()
 	Reset()
 	UseControllerSlots("none")
-	assertEquals("CLICK FreeControlMouse:LeftButton", GetBindingAction("PAD4", true))
+	assertEquals("CLICK GamepadUnlockedMouse:LeftButton", GetBindingAction("PAD4", true))
 	ns.SetMouseMode(false)
 	assertEquals("action", ns.db.roles[6])
-	assertEquals("CLICK FreeControlKey0_6:LeftButton", GetBindingAction("PAD4", true))
-	assertTrue(FreeControlButton0_6:IsShown())
+	assertEquals("CLICK GamepadUnlockedKey0_6:LeftButton", GetBindingAction("PAD4", true))
+	assertTrue(GamepadUnlockedButton0_6:IsShown())
 	assertFalse(ns.Buttons.role[6]:IsShown())
-	assertNil(FreeControlHeader:GetAttribute("fc-mouse-on"))
+	assertNil(GamepadUnlockedHeader:GetAttribute("fc-mouse-on"))
 	local seen = {}
 	for page = 1, 3 do
 		local slot = ns.Buttons:GetSlot(0, 6)
@@ -499,17 +499,17 @@ test("with mouse mode switched off its button is a slot with its own action on e
 		wipe(used)
 		SimInput.PressKey("PAD4")
 		assertTableEquals({ slot }, used)
-		Turn(FreeControlPageNext)
+		Turn(GamepadUnlockedPageNext)
 	end
 	assertEquals(1, seen[first + 56 + 25]) -- page 1 keeps it in page 3's LT + RT slot of that button
 	assertEquals(2, seen[first + 25])      -- page 2 in page 1's
 	assertEquals(3, seen[first + 28 + 25]) -- page 3 in page 2's
 
 	ns.SetMouseMode(true)
-	assertEquals("cmd:FREECONTROL_TOGGLECURSOR", ns.db.roles[6])
-	assertEquals("CLICK FreeControlMouse:LeftButton", GetBindingAction("PAD4", true))
+	assertEquals("cmd:GAMEPADUNLOCKED_TOGGLECURSOR", ns.db.roles[6])
+	assertEquals("CLICK GamepadUnlockedMouse:LeftButton", GetBindingAction("PAD4", true))
 	assertTrue(ns.Buttons.role[6]:IsShown())
-	assertTrue(FreeControlHeader:GetAttribute("fc-mouse-on"))
+	assertTrue(GamepadUnlockedHeader:GetAttribute("fc-mouse-on"))
 	UseRegularBars()
 	Clean()
 end)
@@ -520,7 +520,7 @@ test("mouse mode switched off in a fight: both halves of its button go on workin
 	local leftBefore = GetBindingAction("PADLSTICK", true)
 	A_Admin.SetInCombat(true)
 	assertFalse(ns.SetMouseMode(false)) -- waits for the fight to end
-	assertEquals("CLICK FreeControlMouse:LeftButton", GetBindingAction("PAD4", true)) -- nothing is rebound in a fight
+	assertEquals("CLICK GamepadUnlockedMouse:LeftButton", GetBindingAction("PAD4", true)) -- nothing is rebound in a fight
 	-- The secure half of the press (Blizzard's restricted code) still binds the click buttons,
 	-- so the ordinary half has to bring the pointer out with it: one without the other would
 	-- leave the stick clicks clicking at a pointer that is not there.
@@ -531,8 +531,8 @@ test("mouse mode switched off in a fight: both halves of its button go on workin
 	assertEquals(leftBefore, GetBindingAction("PADLSTICK", true))
 	assertFalse(IsGamePadCursorControlEnabled())
 	A_Admin.SetInCombat(false)
-	assertEquals("CLICK FreeControlKey0_6:LeftButton", GetBindingAction("PAD4", true))
-	assertNil(FreeControlHeader:GetAttribute("fc-mouse-on"))
+	assertEquals("CLICK GamepadUnlockedKey0_6:LeftButton", GetBindingAction("PAD4", true))
+	assertNil(GamepadUnlockedHeader:GetAttribute("fc-mouse-on"))
 	wipe(used)
 	SimInput.PressKey("PAD4")
 	assertFalse(IsGamePadCursorControlEnabled())
@@ -543,7 +543,7 @@ test("mouse mode switched off in a fight: both halves of its button go on workin
 	Clean()
 end)
 
-test("a button chosen to be held is the game's own setting while FreeControl is active, and a combination's job is a real key binding", function()
+test("a button chosen to be held is the game's own setting while Gamepad Unlocked is active, and a combination's job is a real key binding", function()
 	Reset()
 	UseControllerSlots("none")
 	local own = GetCVar("GamePadEmulateAlt")
@@ -554,9 +554,9 @@ test("a button chosen to be held is the game's own setting while FreeControl is 
 	assertTrue(ns.Options.SetHold("Alt", "PADRSHOULDER"))
 	assertEquals("PADRSHOULDER", GetCVar("GamePadEmulateAlt"))
 	assertEquals("PADRSHOULDER", ns.CVars:GetCombinationButton("Alt"))
-	SlashCmdList.FREECONTROL("off")
+	SlashCmdList.GAMEPADUNLOCKED("off")
 	assertEquals(own, GetCVar("GamePadEmulateAlt")) -- the game's own value is back
-	SlashCmdList.FREECONTROL("on")
+	SlashCmdList.GAMEPADUNLOCKED("on")
 	assertEquals("PADRSHOULDER", GetCVar("GamePadEmulateAlt"))
 
 	-- Blizzard's SetBinding takes the combination by the name the game spells it with, and the
@@ -586,24 +586,24 @@ test("a button chosen to be held is the game's own setting while FreeControl is 
 	ns.db.standIns.Alt = nil
 	assertTrue(ns.RequestRefresh())
 	assertEquals(own, GetCVar("GamePadEmulateAlt"))
-	SlashCmdList.FREECONTROL("page 1")
+	SlashCmdList.GAMEPADUNLOCKED("page 1")
 	UseRegularBars()
 	Clean()
 end)
 
-test("the game's own pointer and its pick of enemies are console variables set while FreeControl is active, and put back", function()
+test("the game's own pointer and its pick of enemies are console variables set while Gamepad Unlocked is active, and put back", function()
 	Reset()
 	local auto, aim, arc = GetCVar("GamePadCursorAutoEnable"), GetCVar("GamePadCursorForTargeting"), GetCVar("SoftTargetEnemyArc")
 	assertNotNil(auto)
 	assertNotNil(aim)
 	assertNotNil(arc)
-	SlashCmdList.FREECONTROL("gamepointer off")
+	SlashCmdList.GAMEPADUNLOCKED("gamepointer off")
 	assertEquals("0", GetCVar("GamePadCursorAutoEnable"))
 	assertEquals("0", GetCVar("GamePadCursorForTargeting"))
-	SlashCmdList.FREECONTROL("front on")
+	SlashCmdList.GAMEPADUNLOCKED("front on")
 	assertEquals("1", GetCVar("SoftTargetEnemyArc"))
-	SlashCmdList.FREECONTROL("gamepointer on")
-	SlashCmdList.FREECONTROL("front off")
+	SlashCmdList.GAMEPADUNLOCKED("gamepointer on")
+	SlashCmdList.GAMEPADUNLOCKED("front off")
 	assertEquals(auto, GetCVar("GamePadCursorAutoEnable"))
 	assertEquals(aim, GetCVar("GamePadCursorForTargeting"))
 	assertEquals(arc, GetCVar("SoftTargetEnemyArc"))
@@ -645,13 +645,13 @@ test("back on the regular action bars there is one page, and the arrows are gone
 	Reset()
 	UseRegularBars()
 	assertEquals(1, ns.Layout.GetPageCount())
-	assertFalse(FreeControlPageNext:IsShown())
-	assertFalse(FreeControlPagePrev:IsShown())
-	assertEquals(61, FreeControlKey1_1:GetAttribute("action"))
-	Turn(FreeControlPageNext)
-	assertEquals(61, FreeControlKey1_1:GetAttribute("action"))
+	assertFalse(GamepadUnlockedPageNext:IsShown())
+	assertFalse(GamepadUnlockedPagePrev:IsShown())
+	assertEquals(61, GamepadUnlockedKey1_1:GetAttribute("action"))
+	Turn(GamepadUnlockedPageNext)
+	assertEquals(61, GamepadUnlockedKey1_1:GetAttribute("action"))
 	for _, command in ipairs({ "status", "buttons", "page 2", "page 1" }) do
-		SlashCmdList.FREECONTROL(command)
+		SlashCmdList.GAMEPADUNLOCKED(command)
 	end
 	HideUIPanel(SettingsPanel)
 	Clean()

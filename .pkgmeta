@@ -1,10 +1,10 @@
 # Build settings for the BigWigs packager (https://github.com/BigWigsMods/packager), which the
-# release workflow runs. The addon lives in the FreeControl/ folder of this repository; everything
+# release workflow runs. The addon lives in the GamepadUnlocked/ folder of this repository; everything
 # else here is tooling and is left out of the zip players download.
-package-as: FreeControl
+package-as: GamepadUnlocked
 
 move-folders:
-  FreeControl/FreeControl: FreeControl
+  GamepadUnlocked/GamepadUnlocked: GamepadUnlocked
 
 manual-changelog:
   filename: CHANGELOG.md
